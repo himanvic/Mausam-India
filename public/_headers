@@ -5,7 +5,7 @@
   Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=(), usb=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
   Cross-Origin-Opener-Policy: same-origin
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.earthdata.nasa.gov https://gibs.earthdata.nasa.gov https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com https://tilecache.rainviewer.com https://server.arcgisonline.com https://*.arcgisonline.com; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com https://geocoding-api.open-meteo.com https://api.openaq.org https://api.rainviewer.com https://nominatim.openstreetmap.org; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests;
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.earthdata.nasa.gov https://gibs.earthdata.nasa.gov https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com https://tilecache.rainviewer.com https://server.arcgisonline.com https://*.arcgisonline.com; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com https://geocoding-api.open-meteo.com https://marine-api.open-meteo.com https://api.openaq.org https://api.rainviewer.com https://nominatim.openstreetmap.org https://services.swpc.noaa.gov https://eonet.gsfc.nasa.gov https://api.weather.gov; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests;
 
 /assets/*
   Cache-Control: public, max-age=604800, immutable
@@ -20,6 +20,12 @@
   Cache-Control: public, max-age=86400, must-revalidate
 
 /aqi-worker.js
+  Cache-Control: public, max-age=86400, must-revalidate
+
+/credits.html
+  Cache-Control: public, max-age=3600, must-revalidate
+
+/credits.js
   Cache-Control: public, max-age=86400, must-revalidate
 
 /404.html
@@ -39,13 +45,11 @@
 
 /widget
   Cache-Control: public, max-age=3600
-  X-Frame-Options: ALLOWALL
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com; frame-ancestors *;
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com https://geocoding-api.open-meteo.com; frame-ancestors *;
 
 /widget.html
   Cache-Control: public, max-age=3600
-  X-Frame-Options: ALLOWALL
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com; frame-ancestors *;
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com https://geocoding-api.open-meteo.com; frame-ancestors *;
 
 /widget-view.js
   Cache-Control: public, max-age=86400, must-revalidate
@@ -59,4 +63,8 @@
 /.well-known/*
   Content-Type: application/json
   Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=86400
+
+/.well-known/security.txt
+  Content-Type: text/plain; charset=utf-8
   Cache-Control: public, max-age=86400

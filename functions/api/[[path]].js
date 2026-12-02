@@ -145,7 +145,13 @@ async function proxyJson(context, upstreamBase, allowedParams, ttlSeconds, optio
   let upstream;
   try {
     const signal = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined;
-    upstream = await fetch(target.toString(), { headers: { accept: "application/json" }, signal });
+    upstream = await fetch(target.toString(), {
+      headers: {
+        accept: "application/json, application/geo+json",
+        "user-agent": options.userAgent || "Vayunel/3.0 (https://mausam-india.pages.dev)"
+      },
+      signal
+    });
   } catch {
     return jsonError("The weather data provider could not be reached. Please retry shortly.", 502);
   }
@@ -155,6 +161,11 @@ async function proxyJson(context, upstreamBase, allowedParams, ttlSeconds, optio
       status: upstream.status,
       headers: { ...JSON_HEADERS, "cache-control": "no-store" },
     });
+  }
+
+  const ct = (upstream.headers.get("content-type") || "").toLowerCase();
+  if (ct && !ct.includes("json")) {
+    return jsonError("Upstream provider returned a non-JSON payload.", 502);
   }
 
   const body = await upstream.text();
@@ -426,21 +437,78 @@ export async function onRequest(context) {
     if (!Number.isInteger(days) || days < 1 || days > 16) {
       return jsonError("forecast_days must be an integer between 1 and 16.");
     }
+    const pastDays = params.get("past_days");
+    if (pastDays !== null) {
+      const p = Number(pastDays);
+      if (!Number.isInteger(p) || p < 0 || p > 7) {
+        return jsonError("past_days must be an integer between 0 and 7.");
+      }
+    }
     return proxyJson(context, "https://api.open-meteo.com/v1/forecast", [
       "latitude", "longitude", "current", "hourly", "daily", "timezone",
       "forecast_days", "forecast_hours", "forecast_minutely_15", "past_days",
       "temperature_unit", "wind_speed_unit", "precipitation_unit", "timeformat",
-      "models", "cell_selection",
+      "cell_selection",
     ], 600, { defaults: { timezone: "auto" } });
   }
 
   if (route === "/api/air-quality") {
     const coordinateError = validateCoordinates(params);
     if (coordinateError) return coordinateError;
+    const pastDays = params.get("past_days");
+    if (pastDays !== null) {
+      const p = Number(pastDays);
+      if (!Number.isInteger(p) || p < 0 || p > 7) {
+        return jsonError("past_days must be an integer between 0 and 7.");
+      }
+    }
     return proxyJson(context, "https://air-quality-api.open-meteo.com/v1/air-quality", [
       "latitude", "longitude", "current", "hourly", "timezone", "forecast_days", "past_days",
       "domains", "start_date", "end_date",
     ], 900, { defaults: { timezone: "auto" } });
+  }
+
+  if (route === "/api/marine") {
+    const coordinateError = validateCoordinates(params);
+    if (coordinateError) return coordinateError;
+    return proxyJson(context, "https://marine-api.open-meteo.com/v1/marine", [
+      "latitude", "longitude", "current", "hourly", "daily", "timezone", "forecast_days",
+    ], 1800, { defaults: { timezone: "auto" } });
+  }
+
+  if (route === "/api/reverse-geocode") {
+    const lat = Number(params.get("lat"));
+    const lon = Number(params.get("lon"));
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+      return jsonError("Valid lat and lon are required.");
+    }
+    return proxyJson(context, "https://nominatim.openstreetmap.org/reverse", [
+      "lat", "lon", "format", "zoom",
+    ], 86400, {
+      force: { format: "jsonv2", lat: lat.toFixed(3), lon: lon.toFixed(3), zoom: "10" },
+      userAgent: "Vayunel/3.0 (https://mausam-india.pages.dev)",
+    });
+  }
+
+  if (route === "/api/space-weather") {
+    return proxyJson(context, "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json", [], 900);
+  }
+
+  if (route === "/api/events") {
+    return proxyJson(context, "https://eonet.gsfc.nasa.gov/api/v3/events", ["status", "limit", "days"], 1800, {
+      defaults: { status: "open", limit: "25", days: "10" },
+    });
+  }
+
+  if (route === "/api/nws-alerts") {
+    const lat = Number(params.get("lat"));
+    const lon = Number(params.get("lon"));
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+      return jsonError("Valid lat and lon are required.");
+    }
+    return proxyJson(context, `https://api.weather.gov/alerts/active?point=${lat.toFixed(3)},${lon.toFixed(3)}`, [], 300, {
+      userAgent: "Vayunel/3.0 (https://mausam-india.pages.dev)",
+    });
   }
 
   if (route === "/api/geocoding") {

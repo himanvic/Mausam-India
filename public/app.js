@@ -36,7 +36,22 @@ const $ = (s) => document.querySelector(s),
         u: ls.g("u") || "c",
         th: ["auto", "light", "dark"].includes(ls.g("th")) ? ls.g("th") : "auto",
         fav: Array.isArray(savedFav) ? savedFav : [],
+        aqiScale: ["cpcb", "us", "eu"].includes(ls.g("aqiScale")) ? ls.g("aqiScale") : "cpcb",
       };
+      const syncChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("vayunel_sync") : null;
+      if (syncChannel) {
+        syncChannel.onmessage = (e) => {
+          const msg = e.data || {};
+          if (msg.type === "PREF_UPDATE") {
+            if (msg.u) S.u = msg.u;
+            if (msg.th) S.th = msg.th;
+            if (msg.aqiScale) S.aqiScale = msg.aqiScale;
+            theme();
+            $("#un").textContent = U();
+            if (D) render();
+          }
+        };
+      }
       // Replace this placeholder with your actual public Mausam India GitHub repository URL.
       const GITHUB_REPO_URL = "https://github.com/himanvic/Mausam-India";
       let D,
@@ -54,12 +69,12 @@ const $ = (s) => document.querySelector(s),
         ["Kolkata", 22.57, 88.36],
         ["Chennai", 13.08, 80.27],
         ["Hyderabad", 17.39, 78.49],
-        ["Pune", 18.52, 73.86],
-        ["Jaipur", 26.91, 75.79],
-        ["Srinagar", 34.08, 74.8],
-        ["Guwahati", 26.14, 91.74],
-        ["Kochi", 9.93, 76.27],
-        ["Jamshedpur", 22.8, 86.18],
+        ["London", 51.51, -0.13],
+        ["New York", 40.71, -74.01],
+        ["Tokyo", 35.68, 139.65],
+        ["Dubai", 25.2, 55.27],
+        ["Singapore", 1.35, 103.82],
+        ["Sydney", -33.87, 151.21],
       ];
       const W = {
         0: ["Clear sky", "☀️", "clear"],
@@ -1477,12 +1492,14 @@ const $ = (s) => document.querySelector(s),
         S.th = { auto: "light", light: "dark", dark: "auto" }[S.th];
         ls.s("th", S.th);
         theme();
+        syncChannel?.postMessage({ type: "PREF_UPDATE", th: S.th });
       };
       $("#un").onclick = () => {
         S.u = S.u == "c" ? "f" : "c";
         ls.s("u", S.u);
         $("#un").textContent = U();
         D && render();
+        syncChannel?.postMessage({ type: "PREF_UPDATE", u: S.u });
       };
 
       /* ---------- helpers ---------- */
@@ -2059,7 +2076,7 @@ const $ = (s) => document.querySelector(s),
               `${API}latitude=${la}&longitude=${lo}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,visibility&hourly=temperature_2m,precipitation_probability,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max&timezone=auto&forecast_days=10`,
             ),
             j(
-              `${AQU}latitude=${la}&longitude=${lo}&current=pm2_5,pm10,nitrogen_dioxide,ozone,sulphur_dioxide,carbon_monoxide&hourly=pm2_5,pm10,nitrogen_dioxide,ozone,sulphur_dioxide,carbon_monoxide&past_days=7&forecast_days=2&timezone=auto`,
+              `${AQU}latitude=${la}&longitude=${lo}&current=pm2_5,pm10,nitrogen_dioxide,ozone,sulphur_dioxide,carbon_monoxide,us_aqi,european_aqi&hourly=pm2_5,pm10,nitrogen_dioxide,ozone,sulphur_dioxide,carbon_monoxide&past_days=7&forecast_days=2&timezone=auto`,
             ).catch(() => null),
             CT ||
               j(
@@ -2804,7 +2821,7 @@ const $ = (s) => document.querySelector(s),
         $("#hero").innerHTML =
           `<div class="hero-layout">
             <div class="hero-content">
-              <div class="row"><div><h1>${esc(S.loc.n)}</h1><p class="mu">${new Date(c.time).toLocaleString("en-IN", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", hour12: true })}</p></div><button id="fav" aria-label="Save place" title="Save place">${fav ? "★" : "☆"}</button></div>
+              <div class="row"><div><h1>${esc(S.loc.n)}</h1><p class="mu">${new Date(c.time).toLocaleString("en", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", hour12: true })}</p></div><div style="display:flex;align-items:center;gap:6px"><button type="button" id="shareBtn" class="ib" aria-label="Share forecast" title="Share weather link">📤</button><button id="fav" aria-label="Save place" title="Save place">${fav ? "★" : "☆"}</button></div></div>
               <div class="big"><div class="ic">${wx.i}</div><div><div class="t"><span id="tv">0</span><sup>${U()}</sup></div><div class="cd">${wx.t}</div></div></div>
               <div class="chips"><span>Feels like ${T(c.apparent_temperature)}°</span><span>High ${T(d.temperature_2m_max[0])}° · Low ${T(d.temperature_2m_min[0])}°</span><span>💧 ${c.relative_humidity_2m}%</span><span>💨 ${Math.round(c.wind_speed_10m)} km/h ${dn(c.wind_direction_10m)}</span></div>
               <div id="dailyAdvice" class="daily-advice-row" aria-label="Today's weather recommendations"></div>
@@ -2822,18 +2839,30 @@ const $ = (s) => document.querySelector(s),
         }
 
         if (indiaAQI && Object.keys(indiaAQI.pollutants || {}).length) {
-          const indexAvailable = indiaAQI.index_available && aq != null,
-            [l, col] = indexAvailable
-              ? aqC(aq)
-              : ["Insufficient data", "#64748b"],
-            aqLabel = !indexAvailable
-              ? "—"
-              : indiaAQI.openEnded
-                ? "401+"
-                : String(aq),
-            a = indiaAQI.pollutants;
+          const scale = S.aqiScale || "cpcb";
+          const usVal = A && A.current && Number.isFinite(Number(A.current.us_aqi)) ? Math.round(A.current.us_aqi) : null;
+          const euVal = A && A.current && Number.isFinite(Number(A.current.european_aqi)) ? Math.round(A.current.european_aqi) : null;
+          const useUs = scale === "us" && usVal != null;
+          const useEu = scale === "eu" && euVal != null;
+          const indexAvailable = useUs || useEu || (indiaAQI.index_available && aq != null);
+          const activeVal = useUs ? usVal : useEu ? euVal : aq;
+          const [l, col] = !indexAvailable
+            ? ["Insufficient data", "#64748b"]
+            : useUs && window.VayunelPro
+              ? VayunelPro.getUsEpaCategory(activeVal)
+              : useEu && window.VayunelPro
+                ? VayunelPro.getEuEaqiCategory(activeVal)
+                : aqC(activeVal);
+          const aqLabel = !indexAvailable
+            ? "—"
+            : (!useUs && !useEu && indiaAQI.openEnded)
+              ? "401+"
+              : String(activeVal);
+          const scaleLabel = useUs ? "US EPA AQI · modelled" : useEu ? "European EAQI · modelled" : "India CPCB bands · modelled";
+          const maxScale = useEu ? 120 : 500;
+          const a = indiaAQI.pollutants;
           $("#aqi").innerHTML =
-            `<h2>India AQI estimate</h2><div class="aqt"><div class="aqn" style="color:${col}"><span id="av">${aqLabel}</span></div><div><b style="color:${col}">${l}</b><p class="mu">India CPCB bands · modelled data</p>${indexAvailable ? `<p class="mu" style="font-size:11px;margin-top:3px">Prominent pollutant: ${esc(indiaAQI.prominent_pollutant || "—")}</p>` : ""}</div></div><div class="gb" style="background:linear-gradient(90deg,#22c55e 0 10%,#84cc16 10% 20%,#eab308 20% 40%,#f97316 40% 60%,#ef4444 60% 80%,#7f1d1d 80% 100%)"><i style="left:${indexAvailable ? Math.min(aq / 500, 1) * 100 : 0}%"></i></div><div class="pg">${[
+            `<div class="row" style="align-items:center;margin-bottom:8px"><h2 style="margin:0">Air Quality</h2><div class="aqi-scale-tabs" role="group" aria-label="AQI Scale"><button type="button" class="aqi-scale-btn ${scale === "cpcb" ? "active" : ""}" data-aqi-scale="cpcb">CPCB</button><button type="button" class="aqi-scale-btn ${scale === "us" ? "active" : ""}" data-aqi-scale="us">US EPA</button><button type="button" class="aqi-scale-btn ${scale === "eu" ? "active" : ""}" data-aqi-scale="eu">EU EAQI</button></div></div><div class="aqt"><div class="aqn" style="color:${col}"><span id="av">${aqLabel}</span></div><div><b style="color:${col}">${l}</b><p class="mu">${scaleLabel}</p>${indexAvailable && !useUs && !useEu ? `<p class="mu" style="font-size:11px;margin-top:3px">Prominent pollutant: ${esc(indiaAQI.prominent_pollutant || "—")}</p>` : ""}</div></div><div class="gb" style="background:linear-gradient(90deg,#22c55e 0 10%,#84cc16 10% 20%,#eab308 20% 40%,#f97316 40% 60%,#ef4444 60% 80%,#7f1d1d 80% 100%)"><i style="left:${indexAvailable ? Math.min(activeVal / maxScale, 1) * 100 : 0}%"></i></div><div class="pg">${[
               ["PM2.5", "pm2_5"],
               ["PM10", "pm10"],
               ["NO₂", "nitrogen_dioxide"],
@@ -2942,11 +2971,13 @@ const $ = (s) => document.querySelector(s),
           dl = (new Date(ss) - new Date(sr)) / 6e4,
           uv = c.uv_index ?? d.uv_index_max[todayIdx] ?? d.uv_index_max[0],
           vis = c.visibility;
+        const moonInfo = window.VayunelPro ? VayunelPro.getMoonPhase(c.time) : null;
+        const sunMoonExtra = moonInfo ? `<p class="mu" style="font-size:11px;margin-top:6px;text-align:center">${moonInfo.icon} ${moonInfo.name} · ${moonInfo.illumination}% lit</p>` : "";
         $("#det").innerHTML =
           mini(
             "💨",
             "Wind",
-            `<div class="wd"><svg viewBox="0 0 80 80" width="72"><circle cx="40" cy="40" r="36" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="2"/><text x="40" y="12">N</text><g class="ar" data-r="${(c.wind_direction_10m + 180) % 360}"><path class="fa" d="M40 18L47 46L40 40L33 46Z"/></g></svg><div><div class="v">${Math.round(c.wind_speed_10m)}<small> km/h</small></div><p class="mu">From ${dn(c.wind_direction_10m)}, gusts ${Math.round(c.wind_gusts_10m)}</p></div></div>`,
+            `<div class="wd"><svg viewBox="0 0 80 80" width="72"><circle cx="40" cy="40" r="36" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="2"/><text x="40" y="12">N</text><g class="ar" style="transform:rotate(${(c.wind_direction_10m + 180) % 360}deg)"><path class="fa" d="M40 18L47 46L40 40L33 46Z"/></g></svg><div><div class="v">${Math.round(c.wind_speed_10m)}<small> km/h</small></div><p class="mu">From ${dn(c.wind_direction_10m)}, gusts ${Math.round(c.wind_gusts_10m)}</p></div></div>`,
             "",
             1,
           ) +
@@ -2987,8 +3018,8 @@ const $ = (s) => document.querySelector(s),
           ) +
           mini(
             "🌅",
-            "Sun",
-            `<svg class="sun-orbit-svg" viewBox="0 0 200 112" width="100%" style="max-height:110px" role="img" aria-label="Sunrise-to-sunset daylight progress"><path class="sun-arc-track" d="M10 100A90 90 0 0 1 190 100" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width="3" stroke-dasharray="3 7" stroke-linecap="round"/><path class="sun-arc-progress" pathLength="100" d="M10 100A90 90 0 0 1 190 100" style="--sun-progress:${Math.max(0.01, sp * 100)};stroke-dasharray:${Math.max(0.01, sp * 100)} 100;stroke-dashoffset:${Math.max(0.01, sp * 100)}"/>${night ? "" : `<circle class="sun-orb-halo" cx="${sx}" cy="${sy}" r="14"/><circle class="sun-orb" cx="${sx}" cy="${sy}" r="8"/>`}</svg><div class="row"><span>↑ ${hr(sr, 1)}</span><span class="mu">${Math.floor(dl / 60)}h ${Math.round(dl % 60)}m of daylight</span><span>↓ ${hr(ss, 1)}</span></div>`,
+            "Sun & Moon",
+            `<svg class="sun-orbit-svg" viewBox="0 0 200 112" width="100%" style="max-height:110px" role="img" aria-label="Sunrise-to-sunset daylight progress"><path class="sun-arc-track" d="M10 100A90 90 0 0 1 190 100" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width="3" stroke-dasharray="3 7" stroke-linecap="round"/><path class="sun-arc-progress" pathLength="100" d="M10 100A90 90 0 0 1 190 100" style="--sun-progress:${Math.max(0.01, sp * 100)};stroke-dasharray:${Math.max(0.01, sp * 100)} 100;stroke-dashoffset:${Math.max(0.01, sp * 100)}"/>${night ? "" : `<circle class="sun-orb-halo" cx="${sx}" cy="${sy}" r="14"/><circle class="sun-orb" cx="${sx}" cy="${sy}" r="8"/>`}</svg><div class="row"><span>↑ ${hr(sr, 1)}</span><span class="mu">${Math.floor(dl / 60)}h ${Math.round(dl % 60)}m of daylight</span><span>↓ ${hr(ss, 1)}</span></div>${sunMoonExtra}`,
             "w2",
             7,
           ) +
@@ -2999,15 +3030,6 @@ const $ = (s) => document.querySelector(s),
             "w2",
             8,
           );
-        setTimeout(
-          () =>
-            document
-              .querySelectorAll("[data-r]")
-              .forEach(
-                (e) => (e.style.transform = `rotate(${e.dataset.r}deg)`),
-              ),
-          90,
-        );
         cities();
         const yr = new Date().getFullYear();
         const yrDisplay = yr > 2026 ? "2026–" + yr : "2026";
@@ -3374,33 +3396,94 @@ const $ = (s) => document.querySelector(s),
           }
           return;
         }
+        if (key === "k" && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          openCmdModal();
+          return;
+        }
         if (e.ctrlKey || e.metaKey || e.altKey) return;
-        const key = e.key.toLowerCase();
-        if (key === "s") {
+        const keyLower = e.key.toLowerCase();
+        if (e.key === "/") {
+          e.preventDefault();
+          openCmdModal();
+        } else if (keyLower === "s") {
           e.preventDefault();
           const q = $("#q");
           if (q) { q.focus(); q.select(); }
-        } else if (key === "r") {
+        } else if (keyLower === "r") {
           e.preventDefault();
+          if (window.VayunelPro && !RadarEngine.isReady()) {
+            VayunelPro.loadLeafletLazy().then(() => RadarEngine.init()).catch(() => {});
+          }
           const mapCard = $("#radarCard");
           if (mapCard) {
             mapCard.scrollIntoView({ behavior: "smooth", block: "center" });
             mapCard.classList.add("highlight-pulse");
             setTimeout(() => mapCard.classList.remove("highlight-pulse"), 2500);
           }
-        } else if (key === "t") {
+        } else if (keyLower === "t") {
           e.preventDefault();
           const th = $("#th");
           if (th) th.click();
-        } else if (key === "u") {
+        } else if (keyLower === "u") {
           e.preventDefault();
           const un = $("#un");
           if (un) un.click();
-        } else if (key === "n") {
+        } else if (keyLower === "n") {
           e.preventDefault();
           const notifBtn = $("#notifBtn");
           if (notifBtn) notifBtn.click();
         }
+      });
+
+      /* ---------- Command Palette (Ctrl+K / /) ---------- */
+      function openCmdModal() {
+        const modal = $("#cmdModal");
+        const input = $("#cmdInput");
+        if (!modal || !input) return;
+        renderCmdList("");
+        modal.hidden = false;
+        modal.classList.add("open");
+        document.body.style.overflow = "hidden";
+        setTimeout(() => { input.value = ""; input.focus(); }, 30);
+      }
+      function closeCmdModal() {
+        const modal = $("#cmdModal");
+        if (!modal || modal.hidden) return;
+        modal.classList.remove("open");
+        modal.hidden = true;
+        document.body.style.overflow = "";
+      }
+      function renderCmdList(query) {
+        const list = $("#cmdList");
+        if (!list) return;
+        const q = query.trim().toLowerCase();
+        const actions = [
+          { label: `Switch Temperature Unit (${S.u === "c" ? "to °F" : "to °C"})`, run: () => $("#un")?.click() },
+          { label: `Cycle Theme (Current: ${S.th})`, run: () => $("#th")?.click() },
+          { label: "Jump to Satellite & Doppler Radar", run: () => $("#jumpToMap")?.click() },
+          { label: "Export Forecast Data (CSV)", run: () => window.VayunelPro && VayunelPro.exportForecast("csv", S.loc.n, D, A) },
+          { label: "Export Forecast Data (JSON)", run: () => window.VayunelPro && VayunelPro.exportForecast("json", S.loc.n, D, A) },
+          { label: "Open Weather Alerts & Notifications", run: () => openNotifModal() },
+          { label: "Open Embed Widget Generator", run: () => openEmbedModal() },
+          { label: "View Credits & Data Sources", run: () => { location.href = "./credits.html"; } },
+          ...CITIES.map((c) => ({ label: `Weather in ${c[0]}`, run: () => go(c[0], c[1], c[2]) })),
+        ];
+        const filtered = q ? actions.filter((a) => a.label.toLowerCase().includes(q)) : actions;
+        list.innerHTML = "";
+        filtered.slice(0, 10).forEach((item) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "cmd-item";
+          btn.textContent = item.label;
+          btn.onclick = () => { closeCmdModal(); item.run(); };
+          list.appendChild(btn);
+        });
+      }
+      $("#cmdInput")?.addEventListener("input", (e) => renderCmdList(e.target.value));
+      $("#cmdClose")?.addEventListener("click", closeCmdModal);
+      $("#cmdModal")?.addEventListener("click", (e) => {
+        if (e.target === $("#cmdModal")) closeCmdModal();
       });
 
       /* ---------- interactions ---------- */
@@ -3409,12 +3492,43 @@ const $ = (s) => document.querySelector(s),
         ls.s("loc", JSON.stringify(S.loc));
         $("#q").value = "";
         $("#sug").style.display = "none";
+        try {
+          const u = new URL(location.href);
+          u.searchParams.set("city", n);
+          u.searchParams.set("lat", Number(la).toFixed(3));
+          u.searchParams.set("lon", Number(lo).toFixed(3));
+          history.replaceState(null, "", u.pathname + u.search);
+        } catch (_) {}
         scrollTo({ top: 0, behavior: "smooth" });
         load();
       }
       document.addEventListener("click", (e) => {
         const t = e.target;
         let b;
+        if ((b = t.closest("[data-aqi-scale]"))) {
+          S.aqiScale = b.dataset.aqiScale;
+          ls.s("aqiScale", S.aqiScale);
+          syncChannel?.postMessage({ type: "PREF_UPDATE", aqiScale: S.aqiScale });
+          if (D) render();
+          return;
+        }
+        if ((b = t.closest(".advice-pill"))) {
+          const msg = b.getAttribute("title");
+          if (msg) toast(msg, 0);
+          return;
+        }
+        if (t.closest("#shareBtn")) {
+          const shareUrl = location.href;
+          const summary = D && D.current
+            ? `${S.loc.n}: ${T(D.current.temperature_2m)}${U()} · ${wi(D.current.weather_code, D.current.is_day).t} on Vayunel`
+            : `Live weather for ${S.loc.n} on Vayunel`;
+          if (navigator.share) {
+            navigator.share({ title: `Vayunel · ${S.loc.n}`, text: summary, url: shareUrl }).catch(() => {});
+          } else if (navigator.clipboard) {
+            navigator.clipboard.writeText(`${summary} — ${shareUrl}`).then(() => toast("📤 Forecast link copied!", 0)).catch(() => {});
+          }
+          return;
+        }
         if (t.closest("#mascotInteractive")) {
           const bubble = $("#mascotBubble span");
           if (bubble) {
@@ -3552,8 +3666,27 @@ const $ = (s) => document.querySelector(s),
         } else {
           canvas2DAnimId = requestAnimationFrame(frame);
         }
-        if (typeof RadarEngine !== "undefined") {
-          RadarEngine.init();
+        const radarCard = $("#radarCard");
+        if (typeof RadarEngine !== "undefined" && radarCard) {
+          const bootMap = () => {
+            if (RadarEngine.isReady()) return;
+            if (window.VayunelPro) {
+              VayunelPro.loadLeafletLazy().then(() => RadarEngine.init()).catch(() => {});
+            } else if (typeof L !== "undefined") {
+              RadarEngine.init();
+            }
+          };
+          if ("IntersectionObserver" in window) {
+            const obs = new IntersectionObserver((entries) => {
+              if (entries.some((e) => e.isIntersecting)) {
+                obs.disconnect();
+                bootMap();
+              }
+            }, { rootMargin: "350px" });
+            obs.observe(radarCard);
+          } else {
+            bootMap();
+          }
         }
         if (navigator.serviceWorker && navigator.serviceWorker.controller) {
           navigator.serviceWorker.controller.postMessage({ type: "PRUNE_CACHE" });
@@ -3611,6 +3744,16 @@ const $ = (s) => document.querySelector(s),
       updateOnlineStatus();
 
       async function boot() {
+        try {
+          const qp = new URLSearchParams(location.search);
+          const qLat = parseFloat(qp.get("lat"));
+          const qLon = parseFloat(qp.get("lon"));
+          const qCity = (qp.get("city") || "").trim();
+          if (Number.isFinite(qLat) && Number.isFinite(qLon) && qCity) {
+            S.loc = { n: qCity.slice(0, 80), la: qLat, lo: qLon };
+            ls.s("loc", JSON.stringify(S.loc));
+          }
+        } catch (_) {}
         // Fast-path: If user previously authorized geolocation, resolve coordinates first
         // to avoid launching an unnecessary initial Delhi load storm
         if (!ls.g("loc") && navigator.permissions && navigator.geolocation) {
@@ -3623,10 +3766,15 @@ const $ = (s) => document.querySelector(s),
                   maximumAge: 300000,
                 });
               });
+              const la = +pos.coords.latitude.toFixed(3);
+              const lo = +pos.coords.longitude.toFixed(3);
+              const resolvedName = window.VayunelPro
+                ? await VayunelPro.reverseGeocodeCity(la, lo, LOCAL_PREVIEW)
+                : null;
               S.loc = {
-                n: "My location",
-                la: +pos.coords.latitude.toFixed(3),
-                lo: +pos.coords.longitude.toFixed(3),
+                n: resolvedName || "My location",
+                la,
+                lo,
               };
               ls.s("loc", JSON.stringify(S.loc));
             }

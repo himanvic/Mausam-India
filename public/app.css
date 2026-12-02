@@ -3048,3 +3048,128 @@
         from { opacity: 0; transform: translateY(-6px); }
         to { opacity: 1; transform: translateY(0); }
       }
+
+      /* ========== AQI Scale Switcher, Command Palette & Mobile Bottom Nav ========== */
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+      .aqi-scale-tabs {
+        display: inline-flex;
+        gap: 4px;
+        padding: 3px;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--tx) 8%, transparent);
+        border: 1px solid var(--bd);
+      }
+      .aqi-scale-btn {
+        padding: 4px 9px;
+        border-radius: 999px;
+        font-size: 10.5px;
+        font-weight: 700;
+        color: var(--mu);
+        transition: background 0.2s, color 0.2s;
+      }
+      .aqi-scale-btn.active {
+        background: var(--ac);
+        color: #fff;
+      }
+      .cmd-sheet {
+        max-width: 520px !important;
+        padding: 18px !important;
+      }
+      .cmd-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+      .cmd-head input {
+        flex: 1;
+        padding: 11px 14px;
+        border-radius: 12px;
+        border: 1px solid var(--bd);
+        background: color-mix(in srgb, var(--tx) 6%, transparent);
+        color: var(--tx);
+        font: inherit;
+        outline: none;
+      }
+      .cmd-head input:focus {
+        border-color: var(--ac);
+      }
+      .cmd-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        max-height: 55vh;
+        overflow-y: auto;
+      }
+      .cmd-item {
+        width: 100%;
+        text-align: left;
+        padding: 10px 14px;
+        border-radius: 12px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--tx);
+        background: color-mix(in srgb, var(--tx) 4%, transparent);
+        border: 1px solid transparent;
+        transition: background 0.15s, border-color 0.15s;
+      }
+      .cmd-item:hover, .cmd-item:focus-visible {
+        background: color-mix(in srgb, var(--ac) 16%, transparent);
+        border-color: var(--ac);
+      }
+      .mobile-bottom-nav {
+        display: none;
+      }
+      @media (max-width: 768px) {
+        .ib {
+          min-width: 44px;
+          min-height: 44px;
+        }
+        footer {
+          padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+        }
+        .mobile-bottom-nav {
+          position: fixed;
+          bottom: 0;
+          left: 0;
+          right: 0;
+          z-index: 42;
+          display: grid;
+          grid-template-columns: repeat(5, 1fr);
+          padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+          background: color-mix(in srgb, var(--card) 90%, transparent);
+          backdrop-filter: blur(22px);
+          -webkit-backdrop-filter: blur(22px);
+          border-top: 1px solid var(--bd);
+          box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.25);
+        }
+        .mb-nav-item {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 2px;
+          min-height: 44px;
+          text-decoration: none;
+          color: var(--mu);
+          font-size: 10px;
+          font-weight: 600;
+        }
+        .mb-nav-item span {
+          font-size: 16px;
+          line-height: 1;
+        }
+        .mb-nav-item:active, .mb-nav-item:hover {
+          color: var(--ac);
+        }
+      }
