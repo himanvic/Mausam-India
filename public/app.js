@@ -37,7 +37,13 @@ const $ = (s) => document.querySelector(s),
         th: ["auto", "light", "dark"].includes(ls.g("th")) ? ls.g("th") : "auto",
         fav: Array.isArray(savedFav) ? savedFav : [],
         aqiScale: ["cpcb", "us", "eu"].includes(ls.g("aqiScale")) ? ls.g("aqiScale") : "cpcb",
+        windUnit: ["kmh", "mph", "ms"].includes(ls.g("windUnit")) ? ls.g("windUnit") : "kmh",
+        lang: ["en", "hi", "es", "fr", "ja"].includes(ls.g("lang")) ? ls.g("lang") : "en",
+        hourlyTab: ["temp", "rain", "wind"].includes(ls.g("hourlyTab")) ? ls.g("hourlyTab") : "temp",
       };
+      const WSPD = (kmh) => (window.VayunelPro ? VayunelPro.convertWind(kmh, S.windUnit) : Math.round(kmh));
+      const WU = () => (window.VayunelPro ? VayunelPro.windUnitLabel(S.windUnit) : "km/h");
+      const i18n = (k, fallback) => (window.VayunelPro ? VayunelPro.t(S.lang, k) : fallback);
       const syncChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("vayunel_sync") : null;
       if (syncChannel) {
         syncChannel.onmessage = (e) => {
@@ -2073,7 +2079,7 @@ const $ = (s) => document.querySelector(s),
         try {
           const [f, a, c] = await Promise.all([
             j(
-              `${API}latitude=${la}&longitude=${lo}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,visibility&hourly=temperature_2m,precipitation_probability,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max&timezone=auto&forecast_days=10`,
+              `${API}latitude=${la}&longitude=${lo}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,visibility&hourly=temperature_2m,precipitation_probability,weather_code,is_day,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max&timezone=auto&forecast_days=10`,
             ),
             j(
               `${AQU}latitude=${la}&longitude=${lo}&current=pm2_5,pm10,nitrogen_dioxide,ozone,sulphur_dioxide,carbon_monoxide,us_aqi,european_aqi&hourly=pm2_5,pm10,nitrogen_dioxide,ozone,sulphur_dioxide,carbon_monoxide&past_days=7&forecast_days=2&timezone=auto`,
@@ -2102,7 +2108,7 @@ const $ = (s) => document.querySelector(s),
           } catch (_) {}
           render();
 
-          // Fetch physical OpenAQ station readings asynchronously in background
+          // Fetch physical OpenAQ station readings + global Space/Marine/Events feeds asynchronously
           loadOpenAQStation(la, lo)
             .then((stationData) => {
               if (loadToken !== activeLoadToken) return;
@@ -2116,6 +2122,59 @@ const $ = (s) => document.querySelector(s),
               }
             })
             .catch(() => {});
+
+          if (window.VayunelPro) {
+            Promise.all([
+              VayunelPro.fetchSpaceWeatherKp(LOCAL_PREVIEW),
+              VayunelPro.fetchMarineData(la, lo, LOCAL_PREVIEW),
+              VayunelPro.fetchNearbyEvents(la, lo, LOCAL_PREVIEW),
+              VayunelPro.fetchNwsAlerts(la, lo, LOCAL_PREVIEW),
+            ]).then(([kp, marine, events, nws]) => {
+              if (loadToken !== activeLoadToken) return;
+              const det = $("#det");
+              if (det) {
+                let extraCards = "";
+                if (marine) {
+                  extraCards += mini(
+                    "🌊",
+                    "Marine & Surf",
+                    `<div class="v">${Number(marine.wave_height).toFixed(1)}<small> m waves</small></div><p class="mu">Period ${Math.round(marine.wave_period || 0)}s${marine.sea_surface_temperature != null ? ` · Sea ${T(marine.sea_surface_temperature)}°` : ""}</p>`,
+                    "",
+                    9
+                  );
+                }
+                if (kp) {
+                  extraCards += mini(
+                    "🌌",
+                    "Space Weather",
+                    `<div class="v">Kp ${kp.kp}<small> / 9</small></div><p class="mu">${esc(kp.status)}</p>`,
+                    "",
+                    10
+                  );
+                }
+                if (extraCards) {
+                  det.querySelectorAll(".global-intel-card").forEach((el) => el.remove());
+                  const wrap = document.createElement("div");
+                  wrap.innerHTML = extraCards;
+                  Array.from(wrap.children).forEach((node) => {
+                    node.classList.add("global-intel-card", "is-visible");
+                    det.appendChild(node);
+                  });
+                }
+              }
+              const dock = $("#alertDock");
+              if (dock && ((events && events.length) || (nws && nws.length))) {
+                const extraHtml = [
+                  ...(nws || []).map((a) => `<div class="hazard-card hazard-danger"><div class="hazard-head"><div class="hazard-badge-group"><span class="hazard-icon">🇺🇸</span><span class="hazard-pill">NOAA NWS ALERT</span><span class="hazard-source">${esc(a.severity)}</span></div></div><h3 class="hazard-title">${esc(a.event)}</h3><p class="hazard-desc">${esc(a.headline)}</p></div>`),
+                  ...(events || []).map((ev) => `<div class="hazard-card hazard-warning"><div class="hazard-head"><div class="hazard-badge-group"><span class="hazard-icon">🛰️</span><span class="hazard-pill">NASA EONET</span><span class="hazard-source">${ev.distanceKm} km away</span></div></div><h3 class="hazard-title">${esc(ev.category)}: ${esc(ev.title)}</h3></div>`),
+                ].join("");
+                if (extraHtml) {
+                  dock.hidden = false;
+                  dock.insertAdjacentHTML("beforeend", extraHtml);
+                }
+              }
+            }).catch(() => {});
+          }
         } catch (e) {
           if (loadToken === activeLoadToken) {
             const cached = safeJson(ls.g(cacheKey), null);
@@ -2833,7 +2892,7 @@ const $ = (s) => document.querySelector(s),
             <div class="hero-content">
               <div class="row"><div><h1>${esc(S.loc.n)}</h1><p class="mu">${new Date(c.time).toLocaleString("en", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", hour12: true })}</p></div><div style="display:flex;align-items:center;gap:6px"><button type="button" id="shareBtn" class="ib" aria-label="Share forecast" title="Share weather link">📤</button><button id="fav" aria-label="Save place" title="Save place">${fav ? "★" : "☆"}</button></div></div>
               <div class="big"><div class="ic">${wx.i}</div><div><div class="t"><span id="tv">0</span><sup>${U()}</sup></div><div class="cd">${wx.t}</div></div></div>
-              <div class="chips"><span>Feels like ${T(c.apparent_temperature)}°</span><span>High ${T(d.temperature_2m_max[0])}° · Low ${T(d.temperature_2m_min[0])}°</span><span>💧 ${c.relative_humidity_2m}%</span><span>💨 ${Math.round(c.wind_speed_10m)} km/h ${dn(c.wind_direction_10m)}</span></div>
+              <div class="chips"><span>Feels like ${T(c.apparent_temperature)}°</span><span>High ${T(d.temperature_2m_max[0])}° · Low ${T(d.temperature_2m_min[0])}°</span><span>💧 ${c.relative_humidity_2m}%</span><span>💨 ${WSPD(c.wind_speed_10m)} ${WU()} ${dn(c.wind_direction_10m)}</span></div>
               <div id="dailyAdvice" class="daily-advice-row" aria-label="Today's weather recommendations"></div>
               <div class="tip">${tip}</div>
               <button type="button" class="hero-map-jump-btn" id="jumpToMap"><span>🛰️ Live Satellite Clouds & Atmospheric Map</span><kbd class="kbd-hint" title="Press R to jump to satellite map">R</kbd><span class="jump-arrow" aria-hidden="true">↓</span></button>
@@ -2908,9 +2967,13 @@ const $ = (s) => document.querySelector(s),
           return rawIsDay;
         }
 
-        // Overwrite Now slot with live current.temperature_2m to prevent 1°C hourly mismatch
-        const ts = hs.map((i, k) => (k === 0 ? c.temperature_2m : H.temperature_2m[i])),
-          mn = Math.min(...ts),
+        const hTab = S.hourlyTab || "temp";
+        const ts = hs.map((i, k) => {
+          if (hTab === "rain") return H.precipitation_probability[i] || 0;
+          if (hTab === "wind") return WSPD(k === 0 ? c.wind_speed_10m : (H.wind_speed_10m?.[i] ?? c.wind_speed_10m));
+          return k === 0 ? c.temperature_2m : H.temperature_2m[i];
+        });
+        const mn = Math.min(...ts),
           mx = Math.max(...ts),
           n = hs.length,
           W2 = n * 64,
@@ -2925,8 +2988,9 @@ const $ = (s) => document.querySelector(s),
             m = (p[0] + q[0]) / 2;
           path += `C${m},${p[1]} ${m},${q[1]} ${q[0]},${q[1]}`;
         }
+        const fmtHourlyLabel = (val) => hTab === "rain" ? `${val}%` : hTab === "wind" ? `${val}` : `${T(val)}°`;
         $("#hourly").innerHTML =
-          `<h2>Next 24 hours</h2><div class="sc"><div style="width:${W2}px;overflow:hidden"><svg width="${W2}" height="100" viewBox="0 0 ${W2} 100"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s1" stop-opacity=".4"/><stop offset="1" class="s1" stop-opacity="0"/></linearGradient></defs><path d="${path}L${W2 - 32},100L32,100Z" fill="url(#ag)"/><path class="ln" pathLength="1" d="${path}"/>${pts.map((p, k) => `<circle class="dot" cx="${p[0]}" cy="${p[1]}" r="${k ? 3.5 : 6}"/><text x="${p[0]}" y="${p[1] - 12}">${T(ts[k])}°</text>`).join("")}</svg>
+          `<div class="row" style="align-items:center;margin-bottom:10px"><h2 style="margin:0">${i18n("next24h", "Next 24 hours")}</h2><div class="aqi-scale-tabs" role="group" aria-label="Hourly Chart Metric"><button type="button" class="aqi-scale-btn ${hTab === "temp" ? "active" : ""}" data-hourly-tab="temp">Temp</button><button type="button" class="aqi-scale-btn ${hTab === "rain" ? "active" : ""}" data-hourly-tab="rain">Rain %</button><button type="button" class="aqi-scale-btn ${hTab === "wind" ? "active" : ""}" data-hourly-tab="wind">Wind</button></div></div><div class="sc"><div style="width:${W2}px;overflow:hidden"><svg width="${W2}" height="100" viewBox="0 0 ${W2} 100"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s1" stop-opacity=".4"/><stop offset="1" class="s1" stop-opacity="0"/></linearGradient></defs><path d="${path}L${W2 - 32},100L32,100Z" fill="url(#ag)"/><path class="ln" pathLength="1" d="${path}"/>${pts.map((p, k) => `<circle class="dot" cx="${p[0]}" cy="${p[1]}" r="${k ? 3.5 : 6}"/><text x="${p[0]}" y="${p[1] - 12}">${fmtHourlyLabel(ts[k])}</text>`).join("")}</svg>
  <div class="hcs">${hs
    .map((i, k) => {
      const p = H.precipitation_probability[i] || 0;
@@ -2986,8 +3050,8 @@ const $ = (s) => document.querySelector(s),
         $("#det").innerHTML =
           mini(
             "💨",
-            "Wind",
-            `<div class="wd"><svg viewBox="0 0 80 80" width="72"><circle cx="40" cy="40" r="36" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="2"/><text x="40" y="12">N</text><g class="ar" style="transform:rotate(${(c.wind_direction_10m + 180) % 360}deg)"><path class="fa" d="M40 18L47 46L40 40L33 46Z"/></g></svg><div><div class="v">${Math.round(c.wind_speed_10m)}<small> km/h</small></div><p class="mu">From ${dn(c.wind_direction_10m)}, gusts ${Math.round(c.wind_gusts_10m)}</p></div></div>`,
+            i18n("wind", "Wind"),
+            `<div class="wd"><svg viewBox="0 0 80 80" width="72"><circle cx="40" cy="40" r="36" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="2"/><text x="40" y="12">N</text><g class="ar" style="transform:rotate(${(c.wind_direction_10m + 180) % 360}deg)"><path class="fa" d="M40 18L47 46L40 40L33 46Z"/></g></svg><div><div class="v">${WSPD(c.wind_speed_10m)}<small> ${WU()}</small></div><p class="mu">From ${dn(c.wind_direction_10m)}, gusts ${WSPD(c.wind_gusts_10m)} ${WU()}</p></div></div>`,
             "",
             1,
           ) +
@@ -3470,6 +3534,8 @@ const $ = (s) => document.querySelector(s),
         const q = query.trim().toLowerCase();
         const actions = [
           { label: `Switch Temperature Unit (${S.u === "c" ? "to °F" : "to °C"})`, run: () => $("#un")?.click() },
+          { label: `Cycle Wind Unit (Current: ${WU()})`, run: () => { S.windUnit = { kmh: "mph", mph: "ms", ms: "kmh" }[S.windUnit]; ls.s("windUnit", S.windUnit); if (D) render(); } },
+          { label: `Switch Language (Current: ${S.lang.toUpperCase()})`, run: () => { S.lang = { en: "hi", hi: "es", es: "fr", fr: "ja", ja: "en" }[S.lang]; ls.s("lang", S.lang); if (D) render(); } },
           { label: `Cycle Theme (Current: ${S.th})`, run: () => $("#th")?.click() },
           { label: "Jump to Satellite & Doppler Radar", run: () => $("#jumpToMap")?.click() },
           { label: "Export Forecast Data (CSV)", run: () => window.VayunelPro && VayunelPro.exportForecast("csv", S.loc.n, D, A) },
@@ -3490,6 +3556,16 @@ const $ = (s) => document.querySelector(s),
           list.appendChild(btn);
         });
       }
+      const cmdBtn = $("#cmdOpenBtn");
+      if (cmdBtn) {
+        const isApple = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "");
+        cmdBtn.textContent = isApple ? "⌘K" : "Ctrl+K";
+        cmdBtn.style.width = "auto";
+        cmdBtn.style.padding = "0 10px";
+        cmdBtn.style.fontSize = "12px";
+        cmdBtn.title = isApple ? "Command Palette (⌘K)" : "Command Palette (Ctrl+K)";
+        cmdBtn.addEventListener("click", openCmdModal);
+      }
       $("#cmdInput")?.addEventListener("input", (e) => renderCmdList(e.target.value));
       $("#cmdClose")?.addEventListener("click", closeCmdModal);
       $("#cmdModal")?.addEventListener("click", (e) => {
@@ -3500,6 +3576,7 @@ const $ = (s) => document.querySelector(s),
       function go(n, la, lo) {
         S.loc = { n, la, lo };
         ls.s("loc", JSON.stringify(S.loc));
+        if (window.VayunelPro) VayunelPro.saveWidgetLocationIdb(S.loc);
         $("#q").value = "";
         $("#sug").style.display = "none";
         try {
@@ -3515,6 +3592,12 @@ const $ = (s) => document.querySelector(s),
       document.addEventListener("click", (e) => {
         const t = e.target;
         let b;
+        if ((b = t.closest("[data-hourly-tab]"))) {
+          S.hourlyTab = b.dataset.hourlyTab;
+          ls.s("hourlyTab", S.hourlyTab);
+          if (D) render();
+          return;
+        }
         if ((b = t.closest("[data-aqi-scale]"))) {
           S.aqiScale = b.dataset.aqiScale;
           ls.s("aqiScale", S.aqiScale);
