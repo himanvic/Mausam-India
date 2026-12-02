@@ -5,7 +5,13 @@
   "description": "Vayunel — Global Weather, Air Quality & Live Radar (Built in India)",
   "scripts": {
     "test": "node --test tests/vayunel.test.mjs",
-    "check:syntax": "node -c public/app.js && node -c public/vayunel-pro.js && node -c public/sw.js && node -c public/credits.js && node -c public/widget-view.js && node -c public/widget.js && node -c public/aqi-worker.js && node -c functions/api/[[path]].js",
+    "check:syntax": "node -c public/app.js && node -c public/vayunel-pro.js && node -c public/sw.js && node -c public/credits.js && node -c public/widget-view.js && node -c public/widget.js && node -c public/aqi-worker.js && node -c functions/api/[[path]].js && node -c scripts/build.mjs",
+    "build": "node scripts/build.mjs",
+    "test:e2e": "npx playwright test tests/e2e.spec.mjs",
     "dev": "npx wrangler pages dev public"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "esbuild": "^0.24.0"
   }
 }
