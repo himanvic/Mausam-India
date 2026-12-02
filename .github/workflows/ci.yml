@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 jobs:
-  test-and-verify:
+  test-build-e2e:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,3 +18,7 @@ jobs:
         run: npm run check:syntax
       - name: Run unit & edge API tests
         run: npm test
+      - name: Install devDependencies & build hashed dist/
+        run: npm install --no-audit --no-fund && npm run build
+      - name: Install Playwright Chromium & run E2E matrix
+        run: npx playwright install --with-deps chromium && npm run test:e2e

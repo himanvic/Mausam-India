@@ -3105,7 +3105,7 @@ const $ = (s) => document.querySelector(s),
         }
         const fmtHourlyLabel = (val) => hTab === "rain" ? `${val}%` : hTab === "wind" ? `${val}` : `${T(val)}°`;
         $("#hourly").innerHTML =
-          `<div class="row" style="align-items:center;margin-bottom:10px"><h2 style="margin:0">${i18n("next24h", "Next 24 hours")}</h2><div class="aqi-scale-tabs" role="group" aria-label="Hourly Chart Metric"><button type="button" class="aqi-scale-btn ${hTab === "temp" ? "active" : ""}" data-hourly-tab="temp">Temp</button><button type="button" class="aqi-scale-btn ${hTab === "rain" ? "active" : ""}" data-hourly-tab="rain">Rain %</button><button type="button" class="aqi-scale-btn ${hTab === "wind" ? "active" : ""}" data-hourly-tab="wind">Wind</button></div></div><div class="sc"><div style="width:${W2}px;overflow:hidden"><svg width="${W2}" height="100" viewBox="0 0 ${W2} 100"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s1" stop-opacity=".4"/><stop offset="1" class="s1" stop-opacity="0"/></linearGradient></defs><path d="${path}L${W2 - 32},100L32,100Z" fill="url(#ag)"/><path class="ln" pathLength="1" d="${path}"/>${pts.map((p, k) => `<circle class="dot" cx="${p[0]}" cy="${p[1]}" r="${k ? 3.5 : 6}"/><text x="${p[0]}" y="${p[1] - 12}">${fmtHourlyLabel(ts[k])}</text>`).join("")}</svg>
+          `<div class="row" style="align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px"><h2 style="margin:0">${i18n("next24h", "Next 24 hours")}</h2><div id="hourlyTooltip" class="hourly-tooltip" hidden></div><div class="aqi-scale-tabs" role="group" aria-label="Hourly Chart Metric"><button type="button" class="aqi-scale-btn ${hTab === "temp" ? "active" : ""}" data-hourly-tab="temp">Temp</button><button type="button" class="aqi-scale-btn ${hTab === "rain" ? "active" : ""}" data-hourly-tab="rain">Rain %</button><button type="button" class="aqi-scale-btn ${hTab === "wind" ? "active" : ""}" data-hourly-tab="wind">Wind</button></div></div><div class="sc"><div style="width:${W2}px;overflow:hidden"><svg id="hourlySvg" width="${W2}" height="100" viewBox="0 0 ${W2} 100"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s1" stop-opacity=".4"/><stop offset="1" class="s1" stop-opacity="0"/></linearGradient></defs><path d="${path}L${W2 - 32},100L32,100Z" fill="url(#ag)"/><line id="hourlyCrosshair" x1="0" y1="6" x2="0" y2="96" stroke="var(--ac)" stroke-width="1.5" stroke-dasharray="3 3" opacity="0"/><path class="ln" pathLength="1" d="${path}"/>${pts.map((p, k) => `<circle class="dot" cx="${p[0]}" cy="${p[1]}" r="${k ? 3.5 : 6}"/><text x="${p[0]}" y="${p[1] - 12}">${fmtHourlyLabel(ts[k])}</text>`).join("")}</svg>
  <div class="hcs">${hs
    .map((i, k) => {
      const p = H.precipitation_probability[i] || 0;
@@ -3114,6 +3114,33 @@ const $ = (s) => document.querySelector(s),
      return `<div class="hc"><span>${k ? hr(H.time[i]) : "Now"}</span><i>${wi(hCode, hDay).i}</i><small>${p >= 10 ? p + "%" : " "}</small></div>`;
    })
    .join("")}</div></div></div>`;
+
+        const hSvg = $("#hourlySvg");
+        const hCross = $("#hourlyCrosshair");
+        const hTip = $("#hourlyTooltip");
+        if (hSvg && hCross && hTip) {
+          const onMove = (ev) => {
+            const rect = hSvg.getBoundingClientRect();
+            const relX = ev.clientX - rect.left;
+            const k = Math.max(0, Math.min(n - 1, Math.round((relX - 32) / 64)));
+            const idx = hs[k];
+            const px = pts[k][0];
+            hCross.setAttribute("x1", px);
+            hCross.setAttribute("x2", px);
+            hCross.setAttribute("opacity", "0.85");
+            const timeTxt = k === 0 ? "Now" : hr(H.time[idx]);
+            const tempTxt = `${T(k === 0 ? c.temperature_2m : H.temperature_2m[idx])}${U()}`;
+            const rainTxt = `${H.precipitation_probability[idx] || 0}% rain`;
+            const windTxt = `${WSPD(k === 0 ? c.wind_speed_10m : (H.wind_speed_10m?.[idx] ?? c.wind_speed_10m))} ${WU()}`;
+            hTip.textContent = `${timeTxt} · ${tempTxt} · ${rainTxt} · ${windTxt}`;
+            hTip.hidden = false;
+          };
+          hSvg.addEventListener("pointermove", onMove);
+          hSvg.addEventListener("pointerleave", () => {
+            hCross.setAttribute("opacity", "0");
+            hTip.hidden = true;
+          });
+        }
 
         const todayIST = c.time ? c.time.slice(0, 10) : "";
         let todayIdx = d.time.findIndex((t) => t === todayIST);
