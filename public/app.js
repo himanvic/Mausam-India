@@ -1009,7 +1009,7 @@ const $ = (s) => document.querySelector(s),
               minZoom: 4,
               maxZoom: 12,
               zoomControl: true,
-              attributionControl: true,
+              attributionControl: false,
               scrollWheelZoom: false,
             });
 
