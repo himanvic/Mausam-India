@@ -41,7 +41,15 @@
     <link
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,600&family=Figtree:wght@400;500;600&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,600&family=Figtree:wght@400;500;600&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
     
     <link rel="stylesheet" href="./app.css" />
     <link rel="manifest" href="./manifest.json" />
@@ -118,6 +126,14 @@
         />
         <div id="sug"></div>
       </div>
+      <button
+        class="ib"
+        id="refreshBtn"
+        title="Refresh Live Weather"
+        aria-label="Refresh Live Weather"
+      >
+        ↻
+      </button>
       <button
         class="ib"
         id="cmdOpenBtn"
@@ -199,6 +215,15 @@
         </div>
         <div class="radar-footer-meta">
           <span class="history-badge" id="radarBadge">WIND STREAMLINES</span>
+          <label class="radar-opacity-wrap" for="radarOpacity" title="Layer opacity">
+            <span>Opacity</span>
+            <input type="range" id="radarOpacity" min="20" max="100" value="85" step="5" aria-label="Layer opacity" />
+          </label>
+          <select id="satPreset" class="sat-preset-select" aria-label="Satellite Layer Preset">
+            <option value="terra">🛰️ MODIS Terra</option>
+            <option value="viirs">🛰️ VIIRS SNPP</option>
+            <option value="fires">🔥 Thermal Hotspots</option>
+          </select>
           <p class="mu" style="font-size:11px;margin:0;line-height:1.4" id="radarMetaNote">
             Animated wind streamlines follow real-time atmospheric vectors. Toggle Satellite Clouds for real Earth orbit imagery.
           </p>
@@ -306,8 +331,15 @@
             <p>
               Privacy-first design: no cookies, no tracking, and all preference data stays strictly on your device. You can completely erase all locally stored data at any time:
             </p>
+            <div style="margin-top:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer">
+                <input type="checkbox" id="gpsCoarseToggle" />
+                <span>City-level GPS privacy (~11 km coarse coordinates)</span>
+              </label>
+            </div>
             <div style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
               <button type="button" id="clearLocalDataBtn" class="privacy-action-btn">🗑️ Reset Local Preferences</button>
+              <button type="button" id="copySyncLinkBtn" class="privacy-action-btn">🔗 Copy Cross-Device Sync Link</button>
               <span id="clearDataMsg" style="font-size:12px;color:var(--mu)"></span>
             </div>
           </div>
@@ -447,7 +479,7 @@
         </div>
         <div class="embed-modal-body">
           <div class="embed-preview-box">
-            <iframe id="embedPreviewIframe" src="about:blank" width="320" height="190" style="border:none;border-radius:16px;max-width:100%;display:block;margin:0 auto" title="Vayunel Live Widget Preview"></iframe>
+            <iframe id="embedPreviewIframe" src="about:blank" referrerpolicy="strict-origin-when-cross-origin" width="320" height="190" style="border:none;border-radius:16px;max-width:100%;display:block;margin:0 auto" title="Vayunel Live Widget Preview"></iframe>
           </div>
           <div class="embed-controls-row">
             <div class="embed-input-grp">

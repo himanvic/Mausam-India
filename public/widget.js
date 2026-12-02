@@ -37,8 +37,9 @@
       const lon = this.getAttribute("lon") || "";
       const theme = this.getAttribute("theme") || "dark";
       const showAqi = this.getAttribute("show-aqi") !== "false";
-      const width = this.getAttribute("width") || "320px";
-      const height = this.getAttribute("height") || "190px";
+      const safeDim = (v, fb) => (/^\d{1,4}(px|%|rem|em|vw|vh)$/.test(String(v || "").trim()) ? String(v).trim() : fb);
+      const width = safeDim(this.getAttribute("width"), "320px");
+      const height = safeDim(this.getAttribute("height"), "190px");
 
       // Detect base domain (supports local dev or Cloudflare Pages prod)
       let baseUrl = "https://mausam-india.pages.dev/widget.html";
@@ -53,14 +54,14 @@
       } catch (_) {}
 
       const params = new URLSearchParams();
-      if (lat && lon) {
-        params.set("lat", lat);
-        params.set("lon", lon);
+      if (lat && lon && Number.isFinite(Number(lat)) && Number.isFinite(Number(lon))) {
+        params.set("lat", String(Number(lat)));
+        params.set("lon", String(Number(lon)));
         params.set("name", city);
       } else {
         params.set("city", city);
       }
-      params.set("theme", theme);
+      params.set("theme", ["dark", "light", "auto"].includes(theme) ? theme : "dark");
       if (!showAqi) params.set("aqi", "false");
 
       const iframeSrc = `${baseUrl}?${params.toString()}`;
@@ -85,9 +86,10 @@
           }
         </style>
         <iframe
-          src="${iframeSrc}"
+          src="${iframeSrc.replace(/"/g, "&quot;")}"
           loading="lazy"
-          title="Mausam India Live Weather & AQI Widget"
+          referrerpolicy="strict-origin-when-cross-origin"
+          title="Vayunel Live Weather & AQI Widget"
           sandbox="allow-scripts allow-popups allow-same-origin">
         </iframe>
       `;

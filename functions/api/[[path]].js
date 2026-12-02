@@ -38,8 +38,7 @@ const RATE_LIMIT_WINDOW_MS = 60000;
 const RATE_LIMIT_MAX_REQUESTS = 60;
 
 function checkRateLimit(request) {
-  const ip = request.headers.get("cf-connecting-ip") || "unknown";
-  if (ip === "unknown") return null;
+  const ip = request.headers.get("cf-connecting-ip") || "anonymous";
 
   const now = Date.now();
   if (RATE_LIMIT_CACHE.size > 2000) {
@@ -509,6 +508,43 @@ export async function onRequest(context) {
     return proxyJson(context, `https://api.weather.gov/alerts/active?point=${lat.toFixed(3)},${lon.toFixed(3)}`, [], 300, {
       userAgent: "Vayunel/3.0 (https://mausam-india.pages.dev)",
     });
+  }
+
+  if (route === "/api/flood") {
+    const coordinateError = validateCoordinates(params);
+    if (coordinateError) return coordinateError;
+    return proxyJson(context, "https://flood-api.open-meteo.com/v1/flood", [
+      "latitude", "longitude", "daily", "forecast_days", "past_days",
+    ], 1800, { defaults: { daily: "river_discharge,river_discharge_mean", forecast_days: "3" } });
+  }
+
+  if (route === "/api/elevation") {
+    const coordinateError = validateCoordinates(params);
+    if (coordinateError) return coordinateError;
+    return proxyJson(context, "https://api.open-meteo.com/v1/elevation", [
+      "latitude", "longitude",
+    ], 86400);
+  }
+
+  if (route === "/api/earthquakes") {
+    const lat = Number(params.get("lat"));
+    const lon = Number(params.get("lon"));
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+      return jsonError("Valid lat and lon are required.");
+    }
+    return proxyJson(context, "https://earthquake.usgs.gov/fdsnws/event/1/query", [
+      "format", "latitude", "longitude", "maxradiuskm", "minmagnitude", "limit",
+    ], 900, {
+      force: { format: "geojson", latitude: lat.toFixed(2), longitude: lon.toFixed(2), maxradiuskm: "500", minmagnitude: "4.0", limit: "5" },
+    });
+  }
+
+  if (route === "/api/climate") {
+    const coordinateError = validateCoordinates(params);
+    if (coordinateError) return coordinateError;
+    return proxyJson(context, "https://climate-api.open-meteo.com/v1/climate", [
+      "latitude", "longitude", "start_date", "end_date", "daily", "models",
+    ], 86400);
   }
 
   if (route === "/api/geocoding") {

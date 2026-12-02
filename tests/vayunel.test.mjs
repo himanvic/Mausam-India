@@ -14,6 +14,10 @@ function loadVayunelPro() {
     URL,
     Blob,
     setTimeout,
+    btoa,
+    atob,
+    TextEncoder,
+    TextDecoder,
   };
   vm.runInNewContext(code, context);
   return windowObj.VayunelPro;
@@ -46,6 +50,46 @@ test("VayunelPro wind unit conversion and i18n translations work across language
   assert.equal(pro.t("hi", "wind"), "हवा");
   assert.equal(pro.t("es", "humidity"), "Humedad");
   assert.equal(pro.t("ja", "pressure"), "気圧");
+});
+
+test("VayunelPro sync hash round-trip and wiSvg output", () => {
+  const pro = loadVayunelPro();
+  const sample = { u: "f", th: "dark", aqiScale: "us", windUnit: "mph", lang: "hi", fav: [{ n: "Tokyo", la: 35.68, lo: 139.65 }] };
+  const hash = pro.encodeSyncHash(sample);
+  assert.ok(hash.startsWith("#sync="));
+  const decoded = pro.decodeSyncHash(hash);
+  assert.equal(JSON.stringify(decoded), JSON.stringify(sample));
+  assert.ok(pro.wiSvg("clear", false).includes("<svg"));
+  assert.ok(pro.wiSvg("storm", true).includes("<svg"));
+});
+
+test("sw.js ASSETS_TO_CACHE paths exist on disk and _headers enforces strict widget CSP", () => {
+  const sw = fs.readFileSync("public/sw.js", "utf8");
+  const match = sw.match(/ASSETS_TO_CACHE\s*=\s*\[([\s\S]*?)\]/);
+  assert.ok(match, "ASSETS_TO_CACHE array missing");
+  const paths = [...match[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  for (const rel of paths) {
+    if (rel === "./") continue;
+    const diskPath = "public/" + rel.replace(/^\.\//, "");
+    assert.ok(fs.existsSync(diskPath), `Missing SW cached file: ${diskPath}`);
+  }
+
+  const headers = fs.readFileSync("public/_headers", "utf8");
+  assert.ok(!headers.includes("X-Frame-Options: ALLOWALL"), "Deprecated ALLOWALL must not be present");
+  assert.ok(headers.includes("/api/flood") === false && headers.includes("flood-api.open-meteo.com"));
+});
+
+test("Edge API validates new /api/flood, /api/elevation, /api/earthquakes routes", async () => {
+  const mod = await import("../functions/api/[[path]].js");
+  const badFlood = await mod.onRequest({
+    request: new Request("https://mausam-india.pages.dev/api/flood?latitude=999&longitude=0"),
+  });
+  assert.equal(badFlood.status, 400);
+
+  const badQuake = await mod.onRequest({
+    request: new Request("https://mausam-india.pages.dev/api/earthquakes?lat=bad&lon=0"),
+  });
+  assert.equal(badQuake.status, 400);
 });
 
 // 2. Test aqi-worker.js CPCB & Haversine math

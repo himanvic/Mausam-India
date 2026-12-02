@@ -10,9 +10,9 @@
       }
       :root {
         --tx: #0f172a;
-        --mu: #475569;
-        --card: rgba(255, 255, 255, 0.55);
-        --bd: rgba(255, 255, 255, 0.75);
+        --mu: #334155;
+        --card: rgba(255, 255, 255, 0.74);
+        --bd: rgba(255, 255, 255, 0.8);
         --sh: 0 14px 44px rgba(30, 41, 59, 0.14);
         --ac: #ea580c;
         --f: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -188,6 +188,8 @@
         overflow: hidden;
         box-shadow: var(--sh);
         display: none;
+        max-height: 45dvh;
+        overflow-y: auto;
       }
       #sug button {
         display: block;
@@ -227,7 +229,7 @@
         transition: opacity 0.4s;
       }
       .ld main {
-        opacity: 0.55;
+        opacity: 1;
       }
       .card {
         min-width: 0;
@@ -3143,5 +3145,58 @@
         }
         .mb-nav-item:active, .mb-nav-item:hover {
           color: var(--ac);
+        }
+      }
+
+      /* ========== Phase 3-4 Polish: Low-Power, Tabular Nums, Map Controls, 1440px ========== */
+      .v, .t, .aqn, .pg b {
+        font-variant-numeric: tabular-nums;
+      }
+      #radarCard, #cities, #ft {
+        content-visibility: auto;
+        contain-intrinsic-size: 420px;
+      }
+      html.low-power .card,
+      html.low-power header,
+      html.low-power .ft-card {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+      }
+      .radar-opacity-wrap {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        color: var(--mu);
+      }
+      .radar-opacity-wrap input[type="range"] {
+        width: 72px;
+        accent-color: var(--ac);
+        cursor: pointer;
+      }
+      .sat-preset-select {
+        padding: 4px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--bd);
+        background: var(--card);
+        color: var(--tx);
+        font-size: 11px;
+        font-weight: 600;
+        outline: none;
+      }
+      .radar-fav-pin span {
+        display: inline-block;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.85);
+        color: #f8fafc;
+        border: 1px solid rgba(56, 189, 248, 0.6);
+        font-size: 10px;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      @media (min-width: 1440px) {
+        main {
+          max-width: 1380px;
         }
       }
