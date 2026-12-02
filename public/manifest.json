@@ -18,16 +18,40 @@
   ],
   "icons": [
     {
-      "src": "./assets/vayunel-logo.svg",
-      "sizes": "128x128 192x192 512x512",
-      "type": "image/svg+xml",
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./assets/vayunel-logo.svg",
+      "src": "./assets/icon-512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "maskable"
+    },
+    {
+      "src": "./assets/vayunel-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Air Quality",
+      "short_name": "AQI",
+      "url": "./index.html#aqi"
+    },
+    {
+      "name": "Live Radar & Satellite",
+      "short_name": "Radar",
+      "url": "./index.html#radarCard"
     }
   ],
   "widgets": [

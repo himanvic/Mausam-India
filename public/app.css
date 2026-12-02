@@ -730,24 +730,7 @@
         text-underline-offset: 2px;
         font-weight: 600;
       }
-      .footer-disclaimer-box {
-        max-width: 760px;
-        padding: 10px 14px;
-        border-radius: 14px;
-        background: color-mix(in srgb, var(--tx) 3%, transparent);
-        border: 1px solid var(--bd);
-        font-size: 11px;
-        line-height: 1.55;
-        color: var(--mu);
-        text-align: center;
-      }
-      .footer-disclaimer-box a {
-        color: var(--tx);
-        text-decoration: underline;
-        text-underline-offset: 2px;
-        font-weight: 600;
-      }
-      .footer-disclaimer-box a:hover {
+      .footer-rights a:hover {
         color: var(--ac);
       }
       #ft a.github-source-link {
@@ -916,6 +899,15 @@
           gap: 8px;
           padding-left: 12px;
           padding-right: 12px;
+          flex-wrap: wrap;
+        }
+        .sw {
+          min-width: 110px;
+        }
+        .sw:focus-within {
+          flex: 1 1 100%;
+          max-width: none;
+          order: 10;
         }
         .ib {
           width: 38px;
@@ -2755,26 +2747,6 @@
       .notif-privacy-note p {
         margin: 0;
       }
-
-      /* Leaflet map corner attribution styling */
-      .leaflet-control-attribution {
-        background: rgba(11, 19, 41, 0.82) !important;
-        backdrop-filter: blur(10px) !important;
-        -webkit-backdrop-filter: blur(10px) !important;
-        color: #94a3b8 !important;
-        font-size: 10px !important;
-        padding: 3px 10px !important;
-        border-radius: 8px !important;
-        border: 1px solid rgba(255, 255, 255, 0.12) !important;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
-        margin: 0 8px 6px 0 !important;
-        z-index: 600 !important;
-      }
-      .leaflet-control-attribution a {
-        color: #38bdf8 !important;
-        text-decoration: underline;
-      }
-
 
       /* Leaflet map corner attribution styling (Desktop & Mobile) */
       .leaflet-control-attribution {
