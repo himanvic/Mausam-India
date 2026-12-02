@@ -8,6 +8,7 @@ const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
   "./app.css",
+  "./vayunel-pro.js",
   "./app.js",
   "./404.html",
   "./credits.html",

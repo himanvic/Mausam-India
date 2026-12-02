@@ -1,0 +1,11 @@
+{
+  "name": "vayunel",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Vayunel — Global Weather, Air Quality & Live Radar (Built in India)",
+  "scripts": {
+    "test": "node --test tests/vayunel.test.mjs",
+    "check:syntax": "node -c public/app.js && node -c public/vayunel-pro.js && node -c public/sw.js && node -c public/credits.js && node -c public/widget-view.js && node -c public/widget.js && node -c public/aqi-worker.js && node -c functions/api/[[path]].js",
+    "dev": "npx wrangler pages dev public"
+  }
+}
