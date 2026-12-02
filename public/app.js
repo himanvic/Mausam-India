@@ -2089,6 +2089,14 @@ const $ = (s) => document.querySelector(s),
           CT = c;
           O = null;
           last = Date.now();
+          let workerAqi = null;
+          if (a && f && f.current) {
+            const todayStr = String(f.current.time || "").slice(0, 10);
+            const daysList = Array.from({ length: 7 }, (_, i) => dateOffset(todayStr, i - 6));
+            workerAqi = await AQIWorkerClient.calculateAsync(a, f.current.time, daysList).catch(() => null);
+            if (loadToken !== activeLoadToken) return;
+          }
+          window.__vayunelWorkerAqi = workerAqi;
           try {
             localStorage.setItem(cacheKey, JSON.stringify({ D: f, A: a, cachedAt: last }));
           } catch (_) {}
@@ -2794,7 +2802,9 @@ const $ = (s) => document.querySelector(s),
           hs = [...Array(24)]
             .map((_, k) => i0 + k)
             .filter((i) => i < H.time.length);
-        const indiaAQI = A ? calcIndiaAQI(A, c.time) : null,
+        const indiaAQI =
+            (window.__vayunelWorkerAqi && window.__vayunelWorkerAqi.current) ||
+            (A ? calcIndiaAQI(A, c.time) : null),
           aq = indiaAQI ? indiaAQI.value : null,
           pop = Math.max(
             0,

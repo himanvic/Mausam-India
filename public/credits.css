@@ -1,0 +1,107 @@
+.credits-shell {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 28px 18px 56px;
+  position: relative;
+  z-index: 1;
+}
+.credits-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+.credits-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--bd);
+  color: var(--tx);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  transition: border-color 0.2s, transform 0.2s;
+}
+.credits-back:hover {
+  border-color: var(--ac);
+  transform: translateY(-1px);
+}
+.credits-hero {
+  background: var(--card);
+  border: 1px solid var(--bd);
+  border-radius: 20px;
+  padding: 24px;
+  margin-bottom: 20px;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+.credits-hero h1 {
+  font-size: clamp(22px, 3.2vw, 30px);
+  margin: 0 0 8px;
+}
+.credits-hero p {
+  margin: 0;
+  color: var(--mu);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.credits-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.credit-card {
+  background: var(--card);
+  border: 1px solid var(--bd);
+  border-radius: 16px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.credit-card h2 {
+  font-size: 15px;
+  margin: 0;
+  color: var(--tx);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.credit-card p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--mu);
+  line-height: 1.55;
+}
+.credit-card a {
+  color: var(--ac);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 13px;
+}
+.credit-card a:hover {
+  text-decoration: underline;
+}
+.credits-notice {
+  background: var(--card);
+  border: 1px solid var(--bd);
+  border-radius: 16px;
+  padding: 18px 20px;
+  font-size: 13px;
+  color: var(--mu);
+  line-height: 1.6;
+}
+.credits-notice strong {
+  color: var(--tx);
+}
+.credits-notice a {
+  color: var(--ac);
+}
