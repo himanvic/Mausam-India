@@ -12,7 +12,7 @@
           "items": [
             {
               "type": "TextBlock",
-              "text": "🇮🇳 ${city}",
+              "text": "🌐 ${city}",
               "weight": "Bolder",
               "size": "Medium",
               "color": "Light"
@@ -88,7 +88,7 @@
   "actions": [
     {
       "type": "Action.OpenUrl",
-      "title": "Open Mausam India",
+      "title": "Open Vayunel",
       "url": "https://mausam-india.pages.dev/"
     }
   ]

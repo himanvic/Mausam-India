@@ -6,28 +6,28 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <title>Mausam India – Live Weather Across India</title>
+    <title>Vayunel – Live Sky. Clear Air. Everywhere.</title>
     <meta
       name="description"
-      content="Live weather, hourly and 7-day forecasts, and air quality for Indian cities, towns, and supported postal-code searches."
+      content="Vayunel: Global live weather, hourly and 7-day forecasts, air quality (CPCB &amp; international), NASA satellite clouds, and live Doppler radar."
     />
     <link rel="canonical" href="https://mausam-india.pages.dev/" />
-    <meta name="author" content="Mausam India" />
+    <meta name="author" content="Vayunel" />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Mausam India" />
-    <meta property="og:title" content="Mausam India – Live Weather, CPCB-Style AQI & Radar" />
-    <meta property="og:description" content="Live weather forecasts, CPCB-style Air Quality Index estimates, NASA satellite imagery, and animated Doppler radar across India." />
+    <meta property="og:site_name" content="Vayunel" />
+    <meta property="og:title" content="Vayunel – Global Weather, AQI &amp; Live Radar" />
+    <meta property="og:description" content="Live Sky. Clear Air. Everywhere. Global weather forecasts, real-time AQI, NASA satellite imagery, and animated Doppler radar." />
     <meta property="og:url" content="https://mausam-india.pages.dev/" />
-    <meta property="og:image" content="https://mausam-india.pages.dev/assets/mausam-logo.svg" />
+    <meta property="og:image" content="https://mausam-india.pages.dev/assets/vayunel-logo.svg" />
     <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="Mausam India – Live Weather & Air Quality" />
-    <meta name="twitter:description" content="Live weather, CPCB-style AQI estimates, real-time NASA clouds and Doppler radar across India." />
-    <meta name="twitter:image" content="https://mausam-india.pages.dev/assets/mausam-logo.svg" />
+    <meta name="twitter:title" content="Vayunel – Global Weather &amp; Air Quality" />
+    <meta name="twitter:description" content="Live Sky. Clear Air. Everywhere. Global weather, real-time AQI, NASA clouds and Doppler radar." />
+    <meta name="twitter:image" content="https://mausam-india.pages.dev/assets/vayunel-logo.svg" />
 
     <link
       rel="icon"
       type="image/svg+xml"
-      href="./assets/mausam-logo.svg"
+      href="./assets/vayunel-logo.svg"
     />
     <link
       rel="alternate icon"
@@ -48,17 +48,17 @@
     {
       "@context": "https://schema.org",
       "@type": "WebApplication",
-      "name": "Mausam India",
+      "name": "Vayunel",
       "url": "https://mausam-india.pages.dev/",
       "applicationCategory": "WeatherApplication",
       "operatingSystem": "All",
       "browserRequirements": "Requires JavaScript. Requires HTML5.",
-      "description": "Live weather forecasts, CPCB-style Air Quality Index estimates, NASA satellite cloud imagery, and animated Doppler radar for cities and towns across India.",
-      "inLanguage": "en-IN",
+      "description": "Live Sky. Clear Air. Everywhere. Global weather forecasts, real-time AQI, NASA satellite cloud imagery, and animated Doppler radar.",
+      "inLanguage": "en",
       "offers": {
         "@type": "Offer",
         "price": "0",
-        "priceCurrency": "INR"
+        "priceCurrency": "USD"
       }
     }
     </script>
@@ -66,9 +66,19 @@
   <body class="ld">
     <div id="bar"></div>
     <div id="offlineBar" class="offline-banner" hidden><span>📡 Offline Mode · Showing cached telemetry</span></div>
+    <div id="vayunelLoader" class="vayunel-loader" hidden aria-live="polite" aria-label="Loading atmospheric telemetry">
+      <div class="vayunel-loader-pill">
+        <svg class="vayunel-vortex-svg" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <circle class="vortex-ring ring-outer" cx="24" cy="24" r="20" stroke="currentColor" stroke-width="2.5" stroke-dasharray="48 32" stroke-linecap="round"/>
+          <circle class="vortex-ring ring-inner" cx="24" cy="24" r="13" stroke="var(--ac)" stroke-width="2.5" stroke-dasharray="28 24" stroke-linecap="round"/>
+          <circle class="vortex-core" cx="24" cy="24" r="4.5" fill="#fde047"/>
+        </svg>
+        <span id="vayunelLoaderText">Syncing live atmosphere...</span>
+      </div>
+    </div>
     <canvas id="fx"></canvas>
     <header>
-      <a class="logo" href="./" aria-label="Mausam India Home">
+      <a class="logo" href="./" aria-label="Vayunel Home">
         <div class="logo-mark">
           <svg viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <defs>
@@ -89,8 +99,7 @@
           </svg>
         </div>
         <div class="logo-text">
-          <span class="logo-name">Mausam</span>
-          <span class="logo-suffix">India</span>
+          <span class="logo-name">Vayunel</span>
           <span class="logo-badge">Live</span>
         </div>
       </a>
@@ -98,9 +107,9 @@
         <input
           id="q"
           type="search"
-          placeholder="Search city, town or PIN code (Press S to search)"
+          placeholder="Search any city worldwide or PIN code (Press S)"
           autocomplete="off"
-          aria-label="Search an Indian city, town or PIN code"
+          aria-label="Search any city worldwide or postal code"
         />
         <div id="sug"></div>
       </div>
@@ -135,6 +144,16 @@
       </button>
     </header>
     <main>
+      <div id="vayunelError" class="vayunel-error-card" hidden role="alert">
+        <svg class="vayunel-error-svg" viewBox="0 0 100 80" fill="none" aria-hidden="true">
+          <path class="err-cloud" d="M24 58h48a16 16 0 0 0 3.5-31.6A20 20 0 0 0 37 22a15 15 0 0 0-13 36z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="2.5"/>
+          <path class="err-bolt" d="M53 38L44 52h9l-4 14 14-18h-9l4-10z" fill="#f59e0b"/>
+          <circle class="err-pulse" cx="78" cy="20" r="5" fill="#ef4444"/>
+        </svg>
+        <h2 id="vayunelErrorTitle">Unable to reach atmospheric telemetry</h2>
+        <p id="vayunelErrorDesc">Please check your internet connection or retry below.</p>
+        <button type="button" id="vayunelRetryBtn" class="vayunel-retry-btn">↻ Retry Connection</button>
+      </div>
       <div id="alertDock" class="alert-dock" hidden aria-live="polite"></div>
       <section class="card hero" id="hero" style="--i: 0"></section>
       <section class="card aq" id="aqi" style="--i: 1"></section>
@@ -384,8 +403,8 @@
       >
         <div class="history-modal-head">
           <div>
-            <h2 id="embedTitle">📦 Embed Live Mausam Widget</h2>
-            <p id="embedSubtitle">Add a live weather & CPCB AQI card to your blog, school portal, or personal site</p>
+            <h2 id="embedTitle">📦 Embed Live Vayunel Widget</h2>
+            <p id="embedSubtitle">Add a live weather &amp; AQI card to your blog, portfolio, or site</p>
           </div>
           <button
             type="button"
@@ -398,7 +417,7 @@
         </div>
         <div class="embed-modal-body">
           <div class="embed-preview-box">
-            <iframe id="embedPreviewIframe" src="./widget.html?city=New%20Delhi&theme=dark" width="320" height="190" style="border:none;border-radius:16px;max-width:100%;display:block;margin:0 auto"></iframe>
+            <iframe id="embedPreviewIframe" src="about:blank" width="320" height="190" style="border:none;border-radius:16px;max-width:100%;display:block;margin:0 auto" title="Vayunel Live Widget Preview"></iframe>
           </div>
           <div class="embed-controls-row">
             <div class="embed-input-grp">
@@ -410,15 +429,15 @@
                 <option value="Kolkata">Kolkata</option>
                 <option value="Chennai">Chennai</option>
                 <option value="Hyderabad">Hyderabad</option>
-                <option value="Ahmedabad">Ahmedabad</option>
                 <option value="Pune">Pune</option>
                 <option value="Jaipur">Jaipur</option>
-                <option value="Lucknow">Lucknow</option>
-                <option value="Chandigarh">Chandigarh</option>
-                <option value="Kochi">Kochi</option>
-                <option value="Dehradun">Dehradun</option>
-                <option value="Srinagar">Srinagar</option>
-                <option value="Guwahati">Guwahati</option>
+                <option value="London">London</option>
+                <option value="New York">New York</option>
+                <option value="Tokyo">Tokyo</option>
+                <option value="Dubai">Dubai</option>
+                <option value="Singapore">Singapore</option>
+                <option value="Paris">Paris</option>
+                <option value="Sydney">Sydney</option>
               </select>
             </div>
             <div class="embed-input-grp">

@@ -1,15 +1,15 @@
 {
-  "id": "mausam-india-pwa",
-  "name": "Mausam India",
-  "short_name": "Mausam India",
-  "description": "Live weather, CPCB-style AQI estimates, NASA satellite clouds & forecasts across India",
+  "id": "vayunel-pwa",
+  "name": "Vayunel",
+  "short_name": "Vayunel",
+  "description": "Live Sky. Clear Air. Everywhere. Global weather, real-time AQI, NASA satellite clouds & radar.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait-primary",
+  "display_override": ["window-controls-overlay", "standalone"],
   "background_color": "#0b1329",
   "theme_color": "#0b1329",
-  "lang": "en-IN",
+  "lang": "en",
   "dir": "ltr",
   "categories": [
     "weather",
@@ -18,17 +18,23 @@
   ],
   "icons": [
     {
-      "src": "./assets/mausam-logo.svg",
+      "src": "./assets/vayunel-logo.svg",
       "sizes": "128x128 192x192 512x512",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/vayunel-logo.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
     }
   ],
   "widgets": [
     {
-      "name": "Mausam India Live",
-      "short_name": "Mausam",
-      "description": "Live weather, Indian CPCB AQI & rain alert glance tile",
+      "name": "Vayunel Live",
+      "short_name": "Vayunel",
+      "description": "Live global weather, AQI & rain alert glance tile",
       "tag": "mausam-weather-widget",
       "template": "widget-template",
       "ms_ac_template": "./widgets/card-template.json",
@@ -36,14 +42,14 @@
       "type": "application/json",
       "screenshots": [
         {
-          "src": "./assets/mausam-logo.svg",
+          "src": "./assets/vayunel-logo.svg",
           "sizes": "512x512",
-          "label": "Mausam India Live Widget Preview"
+          "label": "Vayunel Live Widget Preview"
         }
       ],
       "icons": [
         {
-          "src": "./assets/mausam-logo.svg",
+          "src": "./assets/vayunel-logo.svg",
           "sizes": "192x192"
         }
       ]

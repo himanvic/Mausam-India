@@ -1,6 +1,6 @@
-// Mausam India — Progressive Web App Service Worker
-const CACHE_NAME = "mausam-india-v6";
-const TILE_CACHE = "mausam-tiles-v1";
+// Vayunel — Progressive Web App Service Worker
+const CACHE_NAME = "vayunel-v1";
+const TILE_CACHE = "vayunel-tiles-v1";
 const MAX_TILE_AGE_MS = 24 * 60 * 60 * 1000; // 24-hour maximum retention for map & radar tiles
 const MAX_TILES_LIMIT = 60; // Max tiles capped to guarantee < 10MB storage footprint
 
@@ -11,7 +11,9 @@ const ASSETS_TO_CACHE = [
   "./app.js",
   "./404.html",
   "./credits.html",
+  "./credits.js",
   "./manifest.json",
+  "./assets/vayunel-logo.svg",
   "./assets/mausam-logo.svg",
   "./vendor/leaflet/leaflet.css",
   "./vendor/leaflet/leaflet.js",
@@ -183,9 +185,20 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // Stale-while-revalidate / cache-first for static local assets
+  // Stale-while-revalidate for static local assets so updates ship automatically
   e.respondWith(
-    caches.match(e.request).then((cached) => cached || fetch(e.request))
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const cached = await cache.match(e.request);
+      const networkFetch = fetch(e.request)
+        .then((res) => {
+          if (res && res.status === 200) {
+            cache.put(e.request, res.clone()).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => null);
+      return cached || (await networkFetch) || Response.error();
+    })
   );
 });
 

@@ -15,7 +15,6 @@ function isTrustedOrigin(request) {
   const trustedHostPatterns = [
     /^localhost(:\d+)?$/,
     /^127\.0\.0\.1(:\d+)?$/,
-    /(^|\.)pages\.dev$/,
     /(^|\.)mausam-india\.pages\.dev$/
   ];
 
@@ -145,7 +144,8 @@ async function proxyJson(context, upstreamBase, allowedParams, ttlSeconds, optio
 
   let upstream;
   try {
-    upstream = await fetch(target.toString(), { headers: { accept: "application/json" } });
+    const signal = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined;
+    upstream = await fetch(target.toString(), { headers: { accept: "application/json" }, signal });
   } catch {
     return jsonError("The weather data provider could not be reached. Please retry shortly.", 502);
   }
@@ -195,7 +195,8 @@ function openAQParameter(sensor) {
 }
 
 async function openAQGet(url, apiKey) {
-  const response = await fetch(url, { headers: { accept: "application/json", "X-API-Key": apiKey } });
+  const signal = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined;
+  const response = await fetch(url, { headers: { accept: "application/json", "X-API-Key": apiKey }, signal });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error(response.status === 401 || response.status === 403
@@ -232,11 +233,11 @@ async function openAQNearest(context, params) {
     return jsonResponse({ available: false, status: "invalid_radius", error: "radius must be between 1000 and 25000 metres." }, 400, 0);
   }
 
-  // Cache by rounded coordinates and radius; never include the secret in a URL or cache key.
+  // Cache by rounded coordinates (~1.1 km) and radius; never include the secret in a URL or cache key.
   const incoming = new URL(context.request.url);
   const cacheUrl = new URL("/api/openaq/nearest", incoming.origin);
-  cacheUrl.searchParams.set("latitude", lat.toFixed(4));
-  cacheUrl.searchParams.set("longitude", lon.toFixed(4));
+  cacheUrl.searchParams.set("latitude", lat.toFixed(2));
+  cacheUrl.searchParams.set("longitude", lon.toFixed(2));
   cacheUrl.searchParams.set("radius", String(radius));
   const cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
   let edgeCache;
@@ -253,7 +254,10 @@ async function openAQNearest(context, params) {
   const locationsUrl = new URL("https://api.openaq.org/v3/locations");
   locationsUrl.searchParams.set("coordinates", `${lat.toFixed(4)},${lon.toFixed(4)}`);
   locationsUrl.searchParams.set("radius", String(radius));
-  locationsUrl.searchParams.set("iso", "IN");
+  const iso = (params.get("iso") || "").trim().toUpperCase();
+  if (/^[A-Z]{2}$/.test(iso)) {
+    locationsUrl.searchParams.set("iso", iso);
+  }
   locationsUrl.searchParams.set("limit", "100");
   locationsUrl.searchParams.set("page", "1");
   locationsUrl.searchParams.set("monitor", "true");
@@ -395,10 +399,10 @@ export async function onRequest(context) {
     return new Response(
       JSON.stringify({
         status: "ok",
-        service: "Mausam India Edge API",
+        service: "Vayunel Edge API",
         uptime: "operational",
         timestamp: new Date().toISOString(),
-        version: "2.2.0",
+        version: "3.0.0",
         edge_region: context.request.cf?.colo || "global"
       }),
       {
@@ -427,7 +431,7 @@ export async function onRequest(context) {
       "forecast_days", "forecast_hours", "forecast_minutely_15", "past_days",
       "temperature_unit", "wind_speed_unit", "precipitation_unit", "timeformat",
       "models", "cell_selection",
-    ], 600, { defaults: { timezone: "Asia/Kolkata" } });
+    ], 600, { defaults: { timezone: "auto" } });
   }
 
   if (route === "/api/air-quality") {
@@ -436,7 +440,7 @@ export async function onRequest(context) {
     return proxyJson(context, "https://air-quality-api.open-meteo.com/v1/air-quality", [
       "latitude", "longitude", "current", "hourly", "timezone", "forecast_days", "past_days",
       "domains", "start_date", "end_date",
-    ], 900, { defaults: { timezone: "Asia/Kolkata" } });
+    ], 900, { defaults: { timezone: "auto" } });
   }
 
   if (route === "/api/geocoding") {
@@ -448,13 +452,14 @@ export async function onRequest(context) {
     if (!Number.isInteger(count) || count < 1 || count > 30) {
       return jsonError("count must be an integer between 1 and 30.");
     }
-    const countryCode = (params.get("countryCode") || "IN").toUpperCase();
-    if (countryCode !== "IN") return jsonError("This search is limited to India.");
+    const countryCode = (params.get("countryCode") || "").trim().toUpperCase();
+    if (countryCode && !/^[A-Z]{2}$/.test(countryCode)) {
+      return jsonError("countryCode must be a 2-letter ISO code.");
+    }
     return proxyJson(context, "https://geocoding-api.open-meteo.com/v1/search", [
       "name", "count", "language", "format", "countryCode",
     ], 86400, {
       defaults: { count: "10", language: "en", format: "json" },
-      force: { countryCode: "IN" },
     });
   }
 

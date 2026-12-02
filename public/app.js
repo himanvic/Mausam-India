@@ -14,15 +14,28 @@ const $ = (s) => document.querySelector(s),
           } catch {}
         },
       };
+      const safeJson = (raw, fallback) => {
+        if (!raw) return fallback;
+        try {
+          return JSON.parse(raw);
+        } catch {
+          return fallback;
+        }
+      };
+      const savedLoc = safeJson(ls.g("loc"), null);
+      const validLoc =
+        savedLoc &&
+        typeof savedLoc.n === "string" &&
+        Number.isFinite(Number(savedLoc.la)) &&
+        Number.isFinite(Number(savedLoc.lo))
+          ? { n: savedLoc.n, la: Number(savedLoc.la), lo: Number(savedLoc.lo) }
+          : { n: "Delhi", la: 28.61, lo: 77.21 };
+      const savedFav = safeJson(ls.g("fav"), []);
       const S = {
-        loc: JSON.parse(ls.g("loc") || "null") || {
-          n: "Delhi",
-          la: 28.61,
-          lo: 77.21,
-        },
+        loc: validLoc,
         u: ls.g("u") || "c",
         th: ["auto", "light", "dark"].includes(ls.g("th")) ? ls.g("th") : "auto",
-        fav: JSON.parse(ls.g("fav") || "[]"),
+        fav: Array.isArray(savedFav) ? savedFav : [],
       };
       // Replace this placeholder with your actual public Mausam India GitHub repository URL.
       const GITHUB_REPO_URL = "https://github.com/himanvic/Mausam-India";
@@ -786,17 +799,22 @@ const $ = (s) => document.querySelector(s),
         };
       })();
 
-      /* ---------- animated sky ---------- */
-      const cv = $("#fx"),
-        cx = cv.getContext("2d");
+      /* ---------- animated sky (2D fallback initialized lazily only if WebGL is unavailable) ---------- */
+      const cv = $("#fx");
+      let cx = null;
       let P = [],
         CL = [],
         w,
         h,
         fl = 0,
         tk = 0;
+      function ensure2DContext() {
+        if (!cx && cv) cx = cv.getContext("2d");
+        return cx;
+      }
       function seed() {
-        const r = devicePixelRatio || 1;
+        if (!ensure2DContext()) return;
+        const r = Math.min(devicePixelRatio || 1, 1.5);
         w = innerWidth;
         h = innerHeight;
         cv.width = w * r;
@@ -855,7 +873,7 @@ const $ = (s) => document.querySelector(s),
       }
       let canvas2DAnimId = null;
       function frame() {
-        if (document.hidden) {
+        if (document.hidden || !ensure2DContext()) {
           canvas2DAnimId = null;
           return;
         }
@@ -1006,16 +1024,12 @@ const $ = (s) => document.querySelector(s),
             map = L.map("radarMap", {
               center: [lat, lon],
               zoom: 7,
-              minZoom: 4,
+              minZoom: 3,
               maxZoom: 12,
               zoomControl: true,
               attributionControl: false,
               scrollWheelZoom: false,
             });
-
-            if (map.attributionControl) {
-              map.attributionControl.setPrefix('🇮🇳 <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
-            }
 
             map.on("focus", () => map.scrollWheelZoom.enable());
             map.on("blur", () => map.scrollWheelZoom.disable());
@@ -1112,9 +1126,9 @@ const $ = (s) => document.querySelector(s),
           const nasaUrl = `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/${date}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`;
 
           satelliteLayer = L.tileLayer(nasaUrl, {
-            maxZoom: 9,
+            maxZoom: 12,
+            maxNativeZoom: 9,
             minZoom: 1,
-            subdomains: ["a", "b", "c"],
             tileSize: 256,
             opacity: 0,
             zIndex: 5,
@@ -1138,8 +1152,12 @@ const $ = (s) => document.querySelector(s),
         function resizeWindCanvas() {
           if (!windCanvas || !map) return;
           const size = map.getSize();
-          windWidth = windCanvas.width = size.x;
-          windHeight = windCanvas.height = size.y;
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          windWidth = size.x;
+          windHeight = size.y;
+          windCanvas.width = Math.round(size.x * dpr);
+          windCanvas.height = Math.round(size.y * dpr);
+          if (windCtx) windCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         }
 
         function createParticle() {
@@ -1166,9 +1184,12 @@ const $ = (s) => document.querySelector(s),
               return;
             }
 
-            // Subtle trail fade
-            windCtx.fillStyle = "rgba(11, 19, 41, 0.12)";
+            // Subtle transparent trail fade (compatible with both light & dark themes)
+            windCtx.save();
+            windCtx.globalCompositeOperation = "destination-out";
+            windCtx.fillStyle = "rgba(0, 0, 0, 0.14)";
             windCtx.fillRect(0, 0, windWidth, windHeight);
+            windCtx.restore();
 
             // Angle in radians (converted from meteorological direction)
             // Wind direction is direction wind comes FROM; travel is direction it blows TO
@@ -2002,22 +2023,47 @@ const $ = (s) => document.querySelector(s),
 
       let activeLoadToken = 0;
 
+      function setLoader(visible, text = "Syncing live atmosphere...") {
+        const loader = $("#vayunelLoader");
+        const txt = $("#vayunelLoaderText");
+        if (txt) txt.textContent = text;
+        if (loader) loader.hidden = !visible;
+      }
+
+      function setErrorState(visible, title = "Unable to reach atmospheric telemetry", desc = "Please check your internet connection or retry below.") {
+        const card = $("#vayunelError");
+        if (!card) return;
+        const tEl = $("#vayunelErrorTitle");
+        const dEl = $("#vayunelErrorDesc");
+        if (tEl) tEl.textContent = title;
+        if (dEl) dEl.textContent = desc;
+        card.hidden = !visible;
+      }
+
+      $("#vayunelRetryBtn")?.addEventListener("click", () => {
+        setErrorState(false);
+        load();
+      });
+
       /* ---------- data ---------- */
       async function load() {
         const loadToken = ++activeLoadToken;
         document.body.classList.add("ld");
+        setErrorState(false);
+        setLoader(true, `Syncing ${S.loc.n}...`);
         const { la, lo } = S.loc;
+        const cacheKey = `vayunel_cache_${Number(la).toFixed(2)}_${Number(lo).toFixed(2)}`;
         try {
           const [f, a, c] = await Promise.all([
             j(
-              `${API}latitude=${la}&longitude=${lo}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,visibility&hourly=temperature_2m,precipitation_probability,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max&timezone=Asia%2FKolkata&forecast_days=10`,
+              `${API}latitude=${la}&longitude=${lo}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,visibility&hourly=temperature_2m,precipitation_probability,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max&timezone=auto&forecast_days=10`,
             ),
             j(
-              `${AQU}latitude=${la}&longitude=${lo}&current=pm2_5,pm10,nitrogen_dioxide,ozone,sulphur_dioxide,carbon_monoxide&hourly=pm2_5,pm10,nitrogen_dioxide,ozone,sulphur_dioxide,carbon_monoxide&past_days=7&forecast_days=2&timezone=Asia%2FKolkata`,
+              `${AQU}latitude=${la}&longitude=${lo}&current=pm2_5,pm10,nitrogen_dioxide,ozone,sulphur_dioxide,carbon_monoxide&hourly=pm2_5,pm10,nitrogen_dioxide,ozone,sulphur_dioxide,carbon_monoxide&past_days=7&forecast_days=2&timezone=auto`,
             ).catch(() => null),
             CT ||
               j(
-                `${API}latitude=${CITIES.map((c) => c[1])}&longitude=${CITIES.map((c) => c[2])}&current=temperature_2m,weather_code,is_day&timezone=Asia%2FKolkata`,
+                `${API}latitude=${CITIES.map((c) => c[1])}&longitude=${CITIES.map((c) => c[2])}&current=temperature_2m,weather_code,is_day&timezone=auto`,
               ).catch(() => null),
           ]);
           if (loadToken !== activeLoadToken) return;
@@ -2026,6 +2072,9 @@ const $ = (s) => document.querySelector(s),
           CT = c;
           O = null;
           last = Date.now();
+          try {
+            localStorage.setItem(cacheKey, JSON.stringify({ D: f, A: a, cachedAt: last }));
+          } catch (_) {}
           render();
 
           // Fetch physical OpenAQ station readings asynchronously in background
@@ -2044,11 +2093,23 @@ const $ = (s) => document.querySelector(s),
             .catch(() => {});
         } catch (e) {
           if (loadToken === activeLoadToken) {
-            toast("Couldn’t load the weather. Check your connection.", 1);
+            const cached = safeJson(ls.g(cacheKey), null);
+            if (cached && cached.D && cached.D.current) {
+              D = cached.D;
+              A = cached.A || null;
+              render();
+              const mins = Math.max(1, Math.round((Date.now() - (cached.cachedAt || Date.now())) / 60000));
+              toast(`Offline · Showing cached weather from ${mins}m ago`, 1);
+            } else if (!D) {
+              setErrorState(true, "Unable to reach atmospheric telemetry", "Check your connection and tap Retry to reconnect to Vayunel.");
+            } else {
+              toast("Couldn’t refresh live weather. Check your connection.", 1);
+            }
           }
         } finally {
           if (loadToken === activeLoadToken) {
             document.body.classList.remove("ld");
+            setLoader(false);
           }
         }
       }
@@ -2530,8 +2591,8 @@ const $ = (s) => document.querySelector(s),
             icon: "🔥",
             badge: "Severe Heatwave / Loo",
             source: "IMD Criteria",
-            title: "Severe Heatwave Warning (" + T(c.temperature_2m) + "°" + U() + ")",
-            desc: "Extreme heat stress with an apparent feels-like index of " + T(c.apparent_temperature) + "°" + U() + ". High risk of heat exhaustion or heatstroke with prolonged exertion.",
+            title: "Severe Heatwave Warning (" + T(c.temperature_2m) + U() + ")",
+            desc: "Extreme heat stress with an apparent feels-like index of " + T(c.apparent_temperature) + U() + ". High risk of heat exhaustion or heatstroke with prolonged exertion.",
             tip: "🧊 Stay indoors between 12 PM–4 PM, consume electrolytes/ORS, and hydrate continuously.",
             link: { href: "#hourly", text: "Hourly Temp Trend ↓" }
           });
@@ -2542,8 +2603,8 @@ const $ = (s) => document.querySelector(s),
             icon: "☀️",
             badge: "Heatwave Advisory",
             source: "Thermal Stress",
-            title: "High Temperature Advisory (" + T(c.temperature_2m) + "°" + U() + ")",
-            desc: "Elevated thermal index (Feels like " + T(c.apparent_temperature) + "°" + U() + "). Vulnerable groups should avoid direct midday sun exposure.",
+            title: "High Temperature Advisory (" + T(c.temperature_2m) + U() + ")",
+            desc: "Elevated thermal index (Feels like " + T(c.apparent_temperature) + U() + "). Vulnerable groups should avoid direct midday sun exposure.",
             tip: "💧 Drink water regularly before feeling thirsty and wear loose light cotton clothing.",
             link: { href: "#hourly", text: "Hourly Temp Trend ↓" }
           });
@@ -2560,7 +2621,7 @@ const $ = (s) => document.querySelector(s),
             title: "Severe Thunderstorm & Lightning Hazard",
             desc: "Active convective storms in the vicinity. Sudden lightning strikes and gusty downdraft winds possible.",
             tip: "⚡ Stay indoors, keep away from tall isolated trees, tin roofs, and open fields.",
-            link: { href: "#radarSection", text: "Track Live Doppler Radar ↓" }
+            link: { href: "#radarCard", text: "Track Live Doppler Radar ↓" }
           });
         }
 
@@ -2619,8 +2680,8 @@ const $ = (s) => document.querySelector(s),
             icon: "🥶",
             badge: "Cold Wave Alert",
             source: "IMD Criteria",
-            title: "Cold Wave Advisory (" + T(c.temperature_2m) + "°" + U() + ")",
-            desc: "Sharp temperature drop exacerbated by wind chill (Feels like " + T(c.apparent_temperature) + "°" + U() + "). Risk of hypothermia for vulnerable groups.",
+            title: "Cold Wave Advisory (" + T(c.temperature_2m) + U() + ")",
+            desc: "Sharp temperature drop exacerbated by wind chill (Feels like " + T(c.apparent_temperature) + U() + "). Risk of hypothermia for vulnerable groups.",
             tip: "🧣 Dress in warm insulating layers, cover ears and head, and avoid night chills.",
             link: { href: "#hourly", text: "Hourly Temperatures ↓" }
           });
@@ -2950,20 +3011,22 @@ const $ = (s) => document.querySelector(s),
         cities();
         const yr = new Date().getFullYear();
         const yrDisplay = yr > 2026 ? "2026–" + yr : "2026";
+        const tzAbbr = (D && D.timezone_abbreviation) || "Local";
+        document.title = `${S.loc.n} · ${T(c.temperature_2m)}${U()} — Vayunel`;
         $("#ft").innerHTML =
           '<div class="ft-card">' +
             '<div class="ft-top-row">' +
               '<span class="ft-pill"><span class="ft-dot"></span>Live Atmospheric Telemetry</span>' +
               '<div class="footer-attribution">Updated ' +
               hr(c.time, 1) +
-              ' IST · <a href="./credits.html">Credits &amp; Data Sources ↗</a></div>' +
+              ' ' + esc(tzAbbr) + ' · <a href="./credits.html">Credits &amp; Data Sources ↗</a></div>' +
             '</div>' +
             '<div class="footer-rights">© ' +
             yrDisplay +
-            ' Mausam India · MIT License · <button type="button" class="ft-link-btn" id="openPrivacyBtn">Privacy &amp; Governance</button> · <button type="button" class="ft-link-btn" id="openEmbedBtn">📦 Embed Widget</button></div>' +
+            ' Vayunel · MIT License · <button type="button" class="ft-link-btn" id="openPrivacyBtn">Privacy &amp; Governance</button> · <button type="button" class="ft-link-btn" id="openEmbedBtn">📦 Embed Widget</button></div>' +
             '<a class="github-source-link" href="' +
             GITHUB_REPO_URL +
-            '" target="_blank" rel="noopener noreferrer" aria-label="View Mausam India source code on GitHub">' +
+            '" target="_blank" rel="noopener noreferrer" aria-label="View Vayunel source code on GitHub">' +
               '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.55.1.75-.24.75-.53v-2.04c-3.08.67-3.73-1.3-3.73-1.3-.5-1.28-1.23-1.62-1.23-1.62-1-.69.08-.67.08-.67 1.12.08 1.7 1.14 1.7 1.14.99 1.69 2.59 1.2 3.22.92.1-.71.39-1.2.7-1.48-2.46-.28-5.05-1.23-5.05-5.48 0-1.21.43-2.2 1.14-2.97-.11-.28-.49-1.4.11-2.93 0 0 .93-.3 3.05 1.13a10.6 10.6 0 0 1 5.55 0c2.12-1.43 3.05-1.13 3.05-1.13.61 1.53.23 2.65.12 2.93.71.77 1.14 1.76 1.14 2.97 0 4.26-2.59 5.2-5.06 5.47.4.34.75 1.02.75 2.06V22c0 .29.2.63.76.52A11.1 11.1 0 0 0 12 .9Z"/></svg>' +
               '<span>View source on GitHub</span><span aria-hidden="true">↗</span>' +
             '</a>' +
@@ -3016,10 +3079,10 @@ const $ = (s) => document.querySelector(s),
           iframeEl.src = `./widget.html?city=${encodeURIComponent(city)}&theme=${theme}`;
         }
         if (iframeCode) {
-          iframeCode.value = `<iframe src="${widgetUrl}" width="320" height="190" style="border:none;border-radius:16px;overflow:hidden;box-shadow:0 10px 25px -5px rgba(0,0,0,0.3)" loading="lazy" title="Mausam India Live Weather"></iframe>`;
+          iframeCode.value = `<iframe src="${widgetUrl}" width="320" height="190" style="border:none;border-radius:16px;overflow:hidden;box-shadow:0 10px 25px -5px rgba(0,0,0,0.3)" loading="lazy" title="Vayunel Live Weather"></iframe>`;
         }
         if (tagCode) {
-          tagCode.value = `<script src="${origin}/widget.js" async></script>\n<mausam-widget city="${city}" theme="${theme}"></mausam-widget>`;
+          tagCode.value = `<script src="${origin}/widget.js" async></script>\n<mausam-widget city="${esc(city)}" theme="${esc(theme)}"></mausam-widget>`;
         }
       }
 
@@ -3304,13 +3367,14 @@ const $ = (s) => document.querySelector(s),
 
       /* ---------- desktop pro keyboard shortcuts ---------- */
       document.addEventListener("keydown", (e) => {
-        if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") {
+        if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT") {
           if (e.key === "Escape") {
             e.target.blur();
             $("#sug").style.display = "none";
           }
           return;
         }
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         const key = e.key.toLowerCase();
         if (key === "s") {
           e.preventDefault();
@@ -3417,23 +3481,21 @@ const $ = (s) => document.querySelector(s),
         tm = setTimeout(async () => {
           try {
             const r = await j(
-                `${GEO}name=${encodeURIComponent(q)}&count=30&language=en&format=json&countryCode=IN`,
+                `${GEO}name=${encodeURIComponent(q)}&count=12&language=en&format=json`,
               ),
-              L = (r.results || [])
-                .filter((x) => x.country_code == "IN")
-                .slice(0, 6);
+              L = (r.results || []).slice(0, 7);
             $("#sug").innerHTML = "";
             if (!L.length) {
               const btn = document.createElement("button");
               btn.disabled = true;
-              btn.textContent = "No place found in India";
+              btn.textContent = "No place found";
               $("#sug").appendChild(btn);
             } else {
               L.forEach((x) => {
                 const btn = document.createElement("button");
                 btn.dataset.g = JSON.stringify([x.name, x.latitude, x.longitude]);
                 btn.textContent = `📍 ${x.name} `;
-                const label = [x.admin2, x.admin1].filter(Boolean).join(", ");
+                const label = [x.admin1, x.country].filter(Boolean).join(", ");
                 if (label) {
                   const sm = document.createElement("small");
                   sm.textContent = label;
@@ -3478,6 +3540,7 @@ const $ = (s) => document.querySelector(s),
         }
       });
       setInterval(() => {
+        if (document.hidden) return;
         CT = null;
         load();
       }, 6e5);
