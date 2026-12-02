@@ -79,16 +79,6 @@
   <body class="ld">
     <div id="bar"></div>
     <div id="offlineBar" class="offline-banner" hidden><span>📡 Offline Mode · Showing cached telemetry</span></div>
-    <div id="vayunelLoader" class="vayunel-loader" hidden aria-live="polite" aria-label="Loading atmospheric telemetry">
-      <div class="vayunel-loader-pill">
-        <svg class="vayunel-vortex-svg" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-          <circle class="vortex-ring ring-outer" cx="24" cy="24" r="20" stroke="currentColor" stroke-width="2.5" stroke-dasharray="48 32" stroke-linecap="round"/>
-          <circle class="vortex-ring ring-inner" cx="24" cy="24" r="13" stroke="var(--ac)" stroke-width="2.5" stroke-dasharray="28 24" stroke-linecap="round"/>
-          <circle class="vortex-core" cx="24" cy="24" r="4.5" fill="#fde047"/>
-        </svg>
-        <span id="vayunelLoaderText">Syncing live atmosphere...</span>
-      </div>
-    </div>
     <canvas id="fx"></canvas>
     <header>
       <a class="logo" href="./" aria-label="Vayunel Home">
@@ -122,6 +112,16 @@
         <a href="#aqi" class="dn-link">AQI</a>
         <a href="#cities" class="dn-link">Cities</a>
       </nav>
+      <div id="vayunelLoader" class="vayunel-loader" hidden aria-live="polite" aria-label="Loading atmospheric telemetry">
+        <div class="vayunel-loader-pill">
+          <svg class="vayunel-vortex-svg" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+            <circle class="vortex-ring ring-outer" cx="24" cy="24" r="20" stroke="currentColor" stroke-width="2.5" stroke-dasharray="48 32" stroke-linecap="round"/>
+            <circle class="vortex-ring ring-inner" cx="24" cy="24" r="13" stroke="var(--ac)" stroke-width="2.5" stroke-dasharray="28 24" stroke-linecap="round"/>
+            <circle class="vortex-core" cx="24" cy="24" r="4.5" fill="#fde047"/>
+          </svg>
+          <span id="vayunelLoaderText">Syncing live atmosphere...</span>
+        </div>
+      </div>
       <div class="sw">
         <input
           id="q"

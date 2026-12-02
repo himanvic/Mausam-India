@@ -1,5 +1,5 @@
 // Vayunel — Progressive Web App Service Worker
-const CACHE_NAME = "vayunel-v3";
+const CACHE_NAME = "vayunel-v4";
 const TILE_CACHE = "vayunel-tiles-v1";
 const MAX_TILE_AGE_MS = 24 * 60 * 60 * 1000; // 24-hour maximum retention for map & radar tiles
 const MAX_TILES_LIMIT = 60; // Max tiles capped to guarantee < 10MB storage footprint

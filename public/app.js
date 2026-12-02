@@ -2170,6 +2170,14 @@ const $ = (s) => document.querySelector(s),
         setLoader(true, `Syncing ${S.loc.n}...`);
         const { la, lo } = S.loc;
         const cacheKey = `vayunel_cache_${Number(la).toFixed(2)}_${Number(lo).toFixed(2)}`;
+        if (!D) {
+          const warm = safeJson(ls.g(cacheKey), null);
+          if (warm && warm.D && warm.D.current) {
+            D = warm.D;
+            A = warm.A || null;
+            render();
+          }
+        }
         try {
           const [f, a, c] = await Promise.all([
             j(
