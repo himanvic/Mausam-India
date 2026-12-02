@@ -1,5 +1,5 @@
 /**
- * Mausam India — Desktop & Embeddable Widget Controller
+ * Vayunel — Desktop & Embeddable Widget Controller
  * Pure vanilla JavaScript, strict CSP compliant (script-src 'self'), zero dependencies.
  */
 (function () {
@@ -26,16 +26,13 @@
     "srinagar": [34.0837, 74.7973, "Srinagar"],
     "shimla": [31.1048, 77.1734, "Shimla"],
     "guwahati": [26.1445, 91.7362, "Guwahati"],
-    "surat": [21.1702, 72.8311, "Surat"],
-    "indore": [22.7196, 75.8577, "Indore"],
-    "nagpur": [21.1458, 79.0882, "Nagpur"],
-    "visakhapatnam": [17.6868, 83.2185, "Visakhapatnam"],
-    "varanasi": [25.3176, 82.9739, "Varanasi"],
-    "agra": [27.1767, 78.0081, "Agra"],
-    "amritsar": [31.6340, 74.8723, "Amritsar"],
-    "bhubaneswar": [20.2961, 85.8245, "Bhubaneswar"],
-    "coimbatore": [11.0168, 76.9558, "Coimbatore"],
-    "vadodara": [22.3072, 73.1812, "Vadodara"]
+    "london": [51.5072, -0.1276, "London"],
+    "new york": [40.7128, -74.0060, "New York"],
+    "tokyo": [35.6762, 139.6503, "Tokyo"],
+    "dubai": [25.2048, 55.2708, "Dubai"],
+    "singapore": [1.3521, 103.8198, "Singapore"],
+    "paris": [48.8566, 2.3522, "Paris"],
+    "sydney": [-33.8688, 151.2093, "Sydney"]
   };
 
   const WMO_MAP = {
@@ -62,8 +59,19 @@
     99: ["Severe thunderstorm", "⛈️", "⛈️"]
   };
 
+  function esc(str) {
+    return String(str).replace(/[&<>'"`]/g, (c) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+      "`": "&#96;"
+    }[c]));
+  }
+
   function getAqiCategory(v) {
-    if (!v || v < 0) return { label: "No Data", color: "#94a3b8", bg: "rgba(148,163,184,0.15)" };
+    if (v == null || v < 0) return { label: "No Data", color: "#94a3b8", bg: "rgba(148,163,184,0.15)" };
     if (v <= 50) return { label: "Good", color: "#10b981", bg: "rgba(16,185,129,0.15)" };
     if (v <= 100) return { label: "Satisfactory", color: "#84cc16", bg: "rgba(132,204,22,0.15)" };
     if (v <= 200) return { label: "Moderate", color: "#eab308", bg: "rgba(234,179,8,0.15)" };
@@ -93,8 +101,8 @@
   }
 
   const params = new URLSearchParams(window.location.search);
-  const rawCity = params.get("city") || "New Delhi";
-  const cityKey = rawCity.trim().toLowerCase();
+  const rawCity = (params.get("city") || "New Delhi").trim().slice(0, 80);
+  const cityKey = rawCity.toLowerCase();
   const theme = params.get("theme") || "dark";
   const showAqi = params.get("aqi") !== "false";
 
@@ -105,6 +113,7 @@
   let lat = parseFloat(params.get("lat"));
   let lon = parseFloat(params.get("lon"));
   let cityName = params.get("name") || rawCity;
+  let needsGeocode = false;
 
   if (isNaN(lat) || isNaN(lon)) {
     const found = CITIES[cityKey];
@@ -113,30 +122,31 @@
       lon = found[1];
       cityName = found[2];
     } else {
+      needsGeocode = true;
       lat = 28.6139;
       lon = 77.2090;
-      cityName = rawCity;
     }
   }
 
   const card = document.getElementById("widgetCard");
-  const cacheKey = `mausam_widget_cache_${cityKey}`;
+  const cacheKey = `vayunel_widget_cache_${cityKey}`;
 
   function renderCard(data, isOfflineFallback = false) {
     if (!card) return;
+    const safeCity = esc(cityName);
     const aqiMeta = getAqiCategory(data.aqi);
     const offlineBadge = isOfflineFallback
-      ? `<span class="badge-pill" style="background:rgba(234,179,8,0.15);color:#eab308;border:1px solid rgba(234,179,8,0.3)" title="Displaying cached or offline estimate">⚠️ Offline</span>`
+      ? `<span class="badge-pill" style="background:rgba(234,179,8,0.15);color:#eab308;border:1px solid rgba(234,179,8,0.3)" title="Displaying cached or offline estimate">⚠️ Cached</span>`
       : "";
 
     card.innerHTML = `
       <div class="widget-header">
-        <div class="location-wrap" title="${cityName}">
+        <div class="location-wrap" title="${safeCity}">
           <span class="loc-icon">📍</span>
-          <span>${cityName}</span>
+          <span>${safeCity}</span>
         </div>
-        <a href="https://mausam-india.pages.dev/" target="_blank" rel="noopener noreferrer" class="widget-brand" title="Open Mausam India Live Portal">
-          <span>🇮🇳 Mausam India</span>
+        <a href="https://mausam-india.pages.dev/" target="_blank" rel="noopener noreferrer" class="widget-brand" title="Open Vayunel Live Portal">
+          <span>🌐 Vayunel</span>
         </a>
       </div>
 
@@ -149,7 +159,7 @@
       </div>
 
       <div class="condition-text">
-        <span>${data.condText}</span>
+        <span>${esc(data.condText)}</span>
         <span>·</span>
         <span>Feels <span class="feels-text">${data.feels}°</span></span>
         ${offlineBadge}
@@ -166,7 +176,7 @@
                 <span>🍃</span>
                 <span>AQI ${data.aqi} · ${aqiMeta.label}</span>
               </span>`
-            : `<span class="badge-pill aqi-pill"><span>🍃</span><span>CPCB Scale</span></span>`
+            : `<span class="badge-pill aqi-pill"><span>🍃</span><span>Air Quality</span></span>`
         }
       </div>
     `;
@@ -176,10 +186,10 @@
     if (!card) return;
     card.innerHTML = `
       <div class="error-state">
-        <span>⚠️ ${message || "Unable to load live weather"}</span>
+        <span>⚠️ ${esc(message || "Unable to load live weather")}</span>
         <div style="display:flex;gap:8px;align-items:center;margin-top:4px">
           <button id="retryBtn" style="background:var(--ac);color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;font-weight:600">Retry</button>
-          <a href="https://mausam-india.pages.dev/" target="_blank" style="color:var(--ac);text-decoration:underline;font-size:11px">Open Mausam India</a>
+          <a href="https://mausam-india.pages.dev/" target="_blank" rel="noopener noreferrer" style="color:var(--ac);text-decoration:underline;font-size:11px">Open Vayunel</a>
         </div>
       </div>
     `;
@@ -189,7 +199,7 @@
         card.innerHTML = `
           <div class="loading-state">
             <div class="spinner"></div>
-            <span>Refreshing Mausam India...</span>
+            <span>Syncing Vayunel...</span>
           </div>
         `;
         fetchWidgetData();
@@ -197,12 +207,12 @@
     }
   }
 
-  // Pre-load from local storage cache for instant 0ms startup
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) {
       const parsed = JSON.parse(cached);
       if (parsed && typeof parsed.temp === "number") {
+        if (parsed.cityName) cityName = parsed.cityName;
         renderCard(parsed, false);
       }
     }
@@ -216,16 +226,32 @@
       clearTimeout(id);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return await response.json();
-    } catch (err) {
+    } catch (_) {
       clearTimeout(id);
       return null;
     }
   }
 
+  async function resolveUnknownCity() {
+    if (!needsGeocode) return true;
+    const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(rawCity)}&count=1&language=en&format=json`;
+    const geo = await fetchWithTimeout(geoUrl, 5000);
+    if (geo && Array.isArray(geo.results) && geo.results.length > 0) {
+      lat = geo.results[0].latitude;
+      lon = geo.results[0].longitude;
+      cityName = geo.results[0].name || rawCity;
+      needsGeocode = false;
+      return true;
+    }
+    return false;
+  }
+
   async function fetchWidgetData() {
     try {
-      const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,is_day,precipitation,weather_code&hourly=precipitation_probability&timezone=Asia%2FKolkata&forecast_days=1`;
-      const aUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=pm2_5,pm10&timezone=Asia%2FKolkata`;
+      await resolveUnknownCity();
+
+      const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,is_day,precipitation,weather_code&hourly=precipitation_probability&timezone=auto&forecast_days=1`;
+      const aUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=pm2_5,pm10&timezone=auto`;
 
       const [wRes, aRes] = await Promise.all([
         fetchWithTimeout(wUrl, 6000),
@@ -233,7 +259,6 @@
       ]);
 
       if (!wRes || !wRes.current) {
-        // Fallback: check if local cached data exists
         try {
           const cached = localStorage.getItem(cacheKey);
           if (cached) {
@@ -245,15 +270,7 @@
           }
         } catch (_) {}
 
-        // Fallback: Default reasonable baseline if network completely disconnected on first launch
-        renderCard({
-          temp: 27,
-          feels: 28,
-          glyph: "⛅",
-          condText: "Partly cloudy",
-          rainProb: 15,
-          aqi: 112
-        }, true);
+        renderError("Connection paused");
         return;
       }
 
@@ -275,20 +292,19 @@
         aqiVal = calculateAqi(aRes.current.pm2_5, aRes.current.pm10);
       }
 
-      const dataToSave = { temp, feels, glyph, condText, rainProb, aqi: aqiVal };
+      const dataToSave = { temp, feels, glyph, condText, rainProb, aqi: aqiVal, cityName };
       renderCard(dataToSave, false);
 
       try {
         localStorage.setItem(cacheKey, JSON.stringify(dataToSave));
       } catch (_) {}
-
-    } catch (err) {
-      renderError("Network timeout. Retrying...");
+    } catch (_) {
+      renderError("Network timeout");
     }
   }
 
   fetchWidgetData();
-
-  // Automatic background refresh every 15 minutes (battery friendly)
-  setInterval(fetchWidgetData, 15 * 60 * 1000);
+  setInterval(() => {
+    if (!document.hidden) fetchWidgetData();
+  }, 15 * 60 * 1000);
 })();

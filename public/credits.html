@@ -3,16 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <title>Credits &amp; Data Sources — Mausam India</title>
-    <meta name="description" content="Credits, atmospheric data providers, open-source libraries, and licensing information for Mausam India." />
+    <title>Credits &amp; Data Sources — Vayunel</title>
+    <meta name="description" content="Credits, atmospheric data providers, open-source libraries, and licensing information for Vayunel." />
     <meta name="theme-color" content="#0b1329" />
-    <link rel="icon" type="image/svg+xml" href="./assets/mausam-logo.svg" />
+    <link rel="icon" type="image/svg+xml" href="./assets/vayunel-logo.svg" />
     <link rel="stylesheet" href="./app.css" />
+    <script src="./credits.js"></script>
     <style>
       .credits-shell {
         max-width: 920px;
         margin: 0 auto;
         padding: 28px 18px 56px;
+        position: relative;
+        z-index: 1;
       }
       .credits-topbar {
         display: flex;
@@ -28,24 +31,26 @@
         gap: 8px;
         padding: 9px 16px;
         border-radius: 999px;
-        background: var(--card, rgba(15, 23, 42, 0.72));
-        border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
-        color: var(--tx, #f8fafc);
+        background: var(--card);
+        border: 1px solid var(--bd);
+        color: var(--tx);
         text-decoration: none;
         font-size: 13px;
         font-weight: 600;
         transition: border-color 0.2s, transform 0.2s;
       }
       .credits-back:hover {
-        border-color: var(--ac, #38bdf8);
+        border-color: var(--ac);
         transform: translateY(-1px);
       }
       .credits-hero {
-        background: var(--card, rgba(15, 23, 42, 0.72));
-        border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+        background: var(--card);
+        border: 1px solid var(--bd);
         border-radius: 20px;
         padding: 24px;
         margin-bottom: 20px;
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
       }
       .credits-hero h1 {
         font-size: clamp(22px, 3.2vw, 30px);
@@ -53,7 +58,7 @@
       }
       .credits-hero p {
         margin: 0;
-        color: var(--mu, #94a3b8);
+        color: var(--mu);
         font-size: 14px;
         line-height: 1.6;
       }
@@ -64,17 +69,20 @@
         margin-bottom: 20px;
       }
       .credit-card {
-        background: var(--card, rgba(15, 23, 42, 0.72));
-        border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+        background: var(--card);
+        border: 1px solid var(--bd);
         border-radius: 16px;
         padding: 18px;
         display: flex;
         flex-direction: column;
         gap: 8px;
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
       }
       .credit-card h2 {
         font-size: 15px;
         margin: 0;
+        color: var(--tx);
         display: flex;
         align-items: center;
         gap: 8px;
@@ -82,11 +90,11 @@
       .credit-card p {
         margin: 0;
         font-size: 13px;
-        color: var(--mu, #94a3b8);
+        color: var(--mu);
         line-height: 1.55;
       }
       .credit-card a {
-        color: var(--ac, #38bdf8);
+        color: var(--ac);
         text-decoration: none;
         font-weight: 600;
         font-size: 13px;
@@ -95,41 +103,40 @@
         text-decoration: underline;
       }
       .credits-notice {
-        background: var(--card, rgba(15, 23, 42, 0.72));
-        border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+        background: var(--card);
+        border: 1px solid var(--bd);
         border-radius: 16px;
         padding: 18px 20px;
         font-size: 13px;
-        color: var(--mu, #94a3b8);
+        color: var(--mu);
         line-height: 1.6;
       }
       .credits-notice strong {
-        color: var(--tx, #f8fafc);
+        color: var(--tx);
       }
       .credits-notice a {
-        color: var(--ac, #38bdf8);
+        color: var(--ac);
       }
     </style>
   </head>
   <body>
     <main class="credits-shell">
       <div class="credits-topbar">
-        <a class="credits-back" href="./index.html">← Back to Mausam India</a>
-        <span class="ft-pill"><span class="ft-dot"></span>Open-Source &amp; Open-Data</span>
+        <a class="credits-back" href="./index.html">← Back to Vayunel</a>
+        <span class="ft-pill"><span class="ft-dot"></span>Crafted in India 🇮🇳 · Global Open Data</span>
       </div>
 
       <section class="credits-hero">
         <h1>Credits &amp; Data Sources</h1>
         <p>
-          Mausam India is a non-commercial, open-source student project built on public atmospheric,
-          air-quality, satellite, radar, and mapping datasets.
+          <strong>Vayunel</strong> is an independent, non-commercial open-source atmospheric platform built in India for the world, powered by public meteorological, air-quality, satellite, radar, and mapping datasets.
         </p>
       </section>
 
       <section class="credits-grid" aria-label="Data Providers and Open Source Libraries">
         <article class="credit-card">
           <h2>🌦️ Weather &amp; Forecast</h2>
-          <p>Hourly and daily meteorological forecasts, temperature, wind, UV, and precipitation telemetry.</p>
+          <p>Global hourly and daily meteorological forecasts, temperature, wind, UV, and precipitation telemetry.</p>
           <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer">Open-Meteo (CC BY 4.0) ↗</a>
         </article>
 
@@ -153,7 +160,7 @@
 
         <article class="credit-card">
           <h2>🗺️ Maps &amp; Geocoding</h2>
-          <p>Interactive basemap tiles and place-name search powered by open geographic data.</p>
+          <p>Interactive basemap tiles and global place-name search powered by open geographic data.</p>
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors &amp; Leaflet ↗</a>
         </article>
 
@@ -165,9 +172,8 @@
       </section>
 
       <section class="credits-notice">
-        <strong>Independent Project Notice:</strong> Mausam India is an independent open-source weather platform
-        and is not affiliated with, authorized, or endorsed by the India Meteorological Department (IMD) or the
-        Government of India. For official government advisories, visit
+        <strong>Independent Project Notice:</strong> Vayunel (formerly Mausam India) is an independent open-source weather platform
+        and is not affiliated with, authorized, or endorsed by the India Meteorological Department (IMD) or any national meteorological agency. For official government advisories in India, visit
         <a href="https://mausam.imd.gov.in" target="_blank" rel="noopener noreferrer">mausam.imd.gov.in</a>.
       </section>
     </main>
