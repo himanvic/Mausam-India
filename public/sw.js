@@ -252,33 +252,66 @@ self.addEventListener("push", (e) => {
   );
 });
 
+async function readWidgetLocIdb() {
+  if (typeof indexedDB === "undefined") return null;
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open("vayunel_db", 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains("prefs")) req.result.createObjectStore("prefs");
+      };
+      req.onsuccess = () => {
+        try {
+          const tx = req.result.transaction("prefs", "readonly");
+          const getReq = tx.objectStore("prefs").get("active_loc");
+          getReq.onsuccess = () => resolve(getReq.result || null);
+          getReq.onerror = () => resolve(null);
+        } catch { resolve(null); }
+      };
+      req.onerror = () => resolve(null);
+    } catch { resolve(null); }
+  });
+}
+
+async function refreshWindowsWidget(widget) {
+  if (!self.widgets || !widget) return;
+  try {
+    const template = await (await fetch("./widgets/card-template.json")).text();
+    let dataObj = await (await fetch("./widgets/widget-data.json")).json();
+    const loc = await readWidgetLocIdb();
+    const la = loc && Number.isFinite(Number(loc.la)) ? Number(loc.la) : 28.6139;
+    const lo = loc && Number.isFinite(Number(loc.lo)) ? Number(loc.lo) : 77.2090;
+    const city = (loc && loc.n) || dataObj.city || "New Delhi";
+    try {
+      const [wRes, aRes] = await Promise.all([
+        fetch(`/api/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,apparent_temperature,weather_code&hourly=precipitation_probability&timezone=auto&forecast_days=1`).then((r) => r.ok ? r.json() : null),
+        fetch(`/api/air-quality?latitude=${la}&longitude=${lo}&current=us_aqi&timezone=auto`).then((r) => r.ok ? r.json() : null),
+      ]);
+      if (wRes && wRes.current) {
+        dataObj = {
+          city,
+          temperature: String(Math.round(wRes.current.temperature_2m)),
+          feelsLike: String(Math.round(wRes.current.apparent_temperature)),
+          condition: "Live",
+          glyph: "🌤️",
+          rainProb: String(wRes.hourly?.precipitation_probability?.[0] ?? 0),
+          aqi: String(aRes?.current?.us_aqi != null ? Math.round(aRes.current.us_aqi) : (dataObj.aqi || "—")),
+          aqiCategory: "Live",
+          aqiColor: "Good",
+        };
+      }
+    } catch (_) {}
+    await self.widgets.updateByTag(widget.tag, { template, data: JSON.stringify(dataObj) });
+  } catch (_) {}
+}
+
 // Windows 11 PWA Widgets Board Lifecycle Event Handlers (Win + W)
 self.addEventListener("widgetinstall", (e) => {
-  e.waitUntil(
-    (async () => {
-      if (self.widgets && e.widget) {
-        try {
-          const template = await (await fetch("./widgets/card-template.json")).text();
-          const data = await (await fetch("./widgets/widget-data.json")).text();
-          await self.widgets.updateByTag(e.widget.tag, { template, data });
-        } catch (_) {}
-      }
-    })()
-  );
+  e.waitUntil(refreshWindowsWidget(e.widget));
 });
 
 self.addEventListener("widgetresume", (e) => {
-  e.waitUntil(
-    (async () => {
-      if (self.widgets && e.widget) {
-        try {
-          const template = await (await fetch("./widgets/card-template.json")).text();
-          const data = await (await fetch("./widgets/widget-data.json")).text();
-          await self.widgets.updateByTag(e.widget.tag, { template, data });
-        } catch (_) {}
-      }
-    })()
-  );
+  e.waitUntil(refreshWindowsWidget(e.widget));
 });
 
 self.addEventListener("widgetclick", (e) => {

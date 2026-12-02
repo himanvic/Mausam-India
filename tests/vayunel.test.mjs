@@ -37,6 +37,17 @@ test("VayunelPro AQI category helpers map US EPA and EU EAQI bands accurately", 
   assert.equal(pro.getEuEaqiCategory(110)[0], "Extremely Poor");
 });
 
+test("VayunelPro wind unit conversion and i18n translations work across languages", () => {
+  const pro = loadVayunelPro();
+  assert.equal(pro.convertWind(36, "kmh"), 36);
+  assert.equal(pro.convertWind(36, "ms"), 10);
+  assert.equal(pro.convertWind(100, "mph"), 62);
+  assert.equal(pro.windUnitLabel("ms"), "m/s");
+  assert.equal(pro.t("hi", "wind"), "हवा");
+  assert.equal(pro.t("es", "humidity"), "Humedad");
+  assert.equal(pro.t("ja", "pressure"), "気圧");
+});
+
 // 2. Test aqi-worker.js CPCB & Haversine math
 test("aqi-worker.js computes CPCB AQI and Haversine distance accurately", () => {
   const workerCode = fs.readFileSync("public/aqi-worker.js", "utf8");

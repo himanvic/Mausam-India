@@ -111,13 +111,20 @@ $LaunchArgs = @(
 
 $Process = Start-Process -FilePath $BrowserExe -ArgumentList ($LaunchArgs -join " ") -PassThru
 
-# 6. Apply Always-On-Top if requested
+# 6. Apply Always-On-Top reliably via EnumWindows title match
 if ($Config.alwaysOnTop -and $Process) {
-    Start-Sleep -Milliseconds 600
     $Win32Code = @"
 using System;
+using System.Text;
 using System.Runtime.InteropServices;
 public class WidgetWin32 {
+    public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+    [DllImport("user32.dll")]
+    public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+    [DllImport("user32.dll")]
+    public static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+    [DllImport("user32.dll")]
+    public static extern bool IsWindowVisible(IntPtr hWnd);
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
@@ -126,13 +133,33 @@ public class WidgetWin32 {
     public const uint SWP_NOMOVE = 0x0002;
     public const uint SWP_NOSIZE = 0x0001;
     public const uint SWP_SHOWWINDOW = 0x0040;
+
+    public static IntPtr FindWidgetWindow() {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows((hWnd, lParam) => {
+            if (!IsWindowVisible(hWnd)) return true;
+            var sb = new StringBuilder(256);
+            GetWindowText(hWnd, sb, 256);
+            var title = sb.ToString();
+            if (title.Contains("Vayunel") || title.Contains("Mausam India")) {
+                found = hWnd;
+                return false;
+            }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
 }
 "@
     try {
         Add-Type -TypeDefinition $Win32Code -Language CSharp -ErrorAction SilentlyContinue
-        $hWnd = $Process.MainWindowHandle
-        if ($hWnd -and $hWnd -ne [IntPtr]::Zero) {
-            [void][WidgetWin32]::SetWindowPos($hWnd, [WidgetWin32]::HWND_TOPMOST, 0, 0, 0, 0, ([WidgetWin32]::SWP_NOMOVE -bor [WidgetWin32]::SWP_NOSIZE -bor [WidgetWin32]::SWP_SHOWWINDOW))
+        for ($i = 0; $i -lt 10; $i++) {
+            Start-Sleep -Milliseconds 300
+            $hWnd = [WidgetWin32]::FindWidgetWindow()
+            if ($hWnd -and $hWnd -ne [IntPtr]::Zero) {
+                [void][WidgetWin32]::SetWindowPos($hWnd, [WidgetWin32]::HWND_TOPMOST, 0, 0, 0, 0, ([WidgetWin32]::SWP_NOMOVE -bor [WidgetWin32]::SWP_NOSIZE -bor [WidgetWin32]::SWP_SHOWWINDOW))
+                break
+            }
         }
     } catch {}
 }
