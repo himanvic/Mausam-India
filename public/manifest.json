@@ -54,6 +54,15 @@
       "url": "./index.html#radarCard"
     }
   ],
+  "screenshots": [
+    {
+      "src": "./assets/og-card.png",
+      "sizes": "1200x630",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Vayunel Global Weather & Radar Dashboard"
+    }
+  ],
   "widgets": [
     {
       "name": "Vayunel Live",

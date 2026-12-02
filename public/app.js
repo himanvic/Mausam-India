@@ -40,7 +40,12 @@ const $ = (s) => document.querySelector(s),
         windUnit: ["kmh", "mph", "ms"].includes(ls.g("windUnit")) ? ls.g("windUnit") : "kmh",
         lang: ["en", "hi", "es", "fr", "ja"].includes(ls.g("lang")) ? ls.g("lang") : "en",
         hourlyTab: ["temp", "rain", "wind"].includes(ls.g("hourlyTab")) ? ls.g("hourlyTab") : "temp",
+        gpsCoarse: ls.g("gpsCoarse") === "1",
+        minimal: ls.g("minimal") === "1",
       };
+      if (navigator.connection?.saveData || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4 && innerWidth < 900)) {
+        document.documentElement.classList.add("low-power");
+      }
       const WSPD = (kmh) => (window.VayunelPro ? VayunelPro.convertWind(kmh, S.windUnit) : Math.round(kmh));
       const WU = () => (window.VayunelPro ? VayunelPro.windUnitLabel(S.windUnit) : "km/h");
       const i18n = (k, fallback) => (window.VayunelPro ? VayunelPro.t(S.lang, k) : fallback);
@@ -157,15 +162,21 @@ const $ = (s) => document.querySelector(s),
           .toUpperCase();
       const dn = (d) =>
         ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(d / 45) % 8];
+      const inflight = new Map();
       const j = (u) => {
+        if (inflight.has(u)) return inflight.get(u);
         const signal =
           typeof AbortSignal !== "undefined" && AbortSignal.timeout
             ? AbortSignal.timeout(8000)
             : undefined;
-        return fetch(u, { signal }).then((r) => {
-          if (!r.ok) throw Error(r.status);
-          return r.json();
-        });
+        const p = fetch(u, { signal })
+          .then((r) => {
+            if (!r.ok) throw Error(r.status);
+            return r.json();
+          })
+          .finally(() => inflight.delete(u));
+        inflight.set(u, p);
+        return p;
       };
       // When opened locally, call Open-Meteo directly so previewing the HTML still works.
       // On a deployed HTTP(S) site, use Cloudflare Pages Functions for response caching.
@@ -1140,11 +1151,27 @@ const $ = (s) => document.querySelector(s),
           if (labelsLayer) labelsLayer.bringToFront();
         }
 
+        let satPreset = "terra";
+        let satDateOffsetDays = 1;
+        let layerOpacity = 0.85;
+        let windGrid = null;
+        let favMarkers = [];
+
+        function getGibsUrl(preset, offsetDays) {
+          const date = new Date(Date.now() - offsetDays * 86400000).toISOString().slice(0, 10);
+          if (preset === "viirs") {
+            return `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/${date}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`;
+          }
+          if (preset === "fires") {
+            return `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_Thermal_Anomalies_375m_All/default/${date}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.png`;
+          }
+          return `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/${date}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`;
+        }
+
         function initSatelliteLayer() {
           if (!map) return;
-          // NASA GIBS Terra TrueColor (yesterday or today UTC)
-          const date = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-          const nasaUrl = `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/${date}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`;
+          if (satelliteLayer && map.hasLayer(satelliteLayer)) map.removeLayer(satelliteLayer);
+          const nasaUrl = getGibsUrl(satPreset, satDateOffsetDays);
 
           satelliteLayer = L.tileLayer(nasaUrl, {
             maxZoom: 12,
@@ -1153,7 +1180,47 @@ const $ = (s) => document.querySelector(s),
             tileSize: 256,
             opacity: 0,
             zIndex: 5,
-            attribution: '<a href="https://earthdata.nasa.gov/gibs" target="_blank" rel="noopener">NASA EOSDIS GIBS / Terra MODIS</a>',
+            attribution: '<a href="https://earthdata.nasa.gov/gibs" target="_blank" rel="noopener">NASA EOSDIS GIBS</a>',
+          });
+          satelliteLayer.on("tileerror", () => {
+            if (satDateOffsetDays < 3) {
+              satDateOffsetDays++;
+              satelliteLayer.setUrl(getGibsUrl(satPreset, satDateOffsetDays));
+            }
+          });
+        }
+
+        async function fetchRegionalWindGrid(lat, lon) {
+          try {
+            const pts = [];
+            for (const dLat of [-3, 0, 3]) {
+              for (const dLon of [-3, 0, 3]) {
+                pts.push([Math.max(-85, Math.min(85, lat + dLat)).toFixed(2), (lon + dLon).toFixed(2)]);
+              }
+            }
+            const res = await j(`${API}latitude=${pts.map((p) => p[0]).join(",")}&longitude=${pts.map((p) => p[1]).join(",")}&current=wind_speed_10m,wind_direction_10m&timezone=auto`);
+            if (Array.isArray(res) && res.length === 9) {
+              windGrid = res.map((r) => ({
+                spd: Number(r?.current?.wind_speed_10m ?? currentWindSpeed),
+                dir: Number(r?.current?.wind_direction_10m ?? currentWindDir),
+              }));
+            }
+          } catch (_) {}
+        }
+
+        function syncFavMarkers() {
+          if (!map || typeof L === "undefined") return;
+          favMarkers.forEach((m) => map.removeLayer(m));
+          favMarkers = [];
+          (S.fav || []).slice(0, 8).forEach((f) => {
+            if (!Number.isFinite(f.la) || !Number.isFinite(f.lo)) return;
+            const icon = L.divIcon({
+              className: "radar-fav-pin",
+              html: `<span>★ ${esc(f.n)}</span>`,
+              iconSize: [80, 22],
+              iconAnchor: [40, 11],
+            });
+            favMarkers.push(L.marker([f.la, f.lo], { icon }).addTo(map));
           });
         }
 
@@ -1228,10 +1295,21 @@ const $ = (s) => document.querySelector(s),
                 continue;
               }
 
-              // Atmospheric wave curvature
-              const wave = Math.sin(p.y * 0.008 + p.x * 0.005) * 0.35;
-              const angle = travelAngle + wave;
-              const speed = baseVelocity * p.speedMult;
+              // Spatial wind vector from 3x3 regional grid when available
+              let localDir = currentWindDir;
+              let localSpd = baseVelocity;
+              if (windGrid && windGrid.length === 9) {
+                const gx = Math.min(2, Math.floor((p.x / (windWidth || 1)) * 3));
+                const gy = Math.min(2, Math.floor((p.y / (windHeight || 1)) * 3));
+                const cell = windGrid[gy * 3 + gx];
+                if (cell) {
+                  localDir = cell.dir;
+                  localSpd = Math.max(1.2, Math.min(4.8, cell.spd / 7));
+                }
+              }
+              const wave = Math.sin(p.y * 0.008 + p.x * 0.005) * 0.28;
+              const angle = (((localDir + 180) % 360) * (Math.PI / 180)) + wave;
+              const speed = localSpd * p.speedMult;
 
               const dx = Math.cos(angle) * speed;
               const dy = Math.sin(angle) * speed;
@@ -1307,7 +1385,7 @@ const $ = (s) => document.querySelector(s),
               satelliteLayer.addTo(map);
             }
             if (satelliteLayer) {
-              satelliteLayer.setOpacity(0.85);
+              satelliteLayer.setOpacity(layerOpacity);
               satelliteLayer.bringToFront();
             }
             if (labelsLayer) labelsLayer.bringToFront();
@@ -1450,6 +1528,20 @@ const $ = (s) => document.querySelector(s),
               showFrame(Number(e.target.value));
             };
           }
+          $("#radarOpacity")?.addEventListener("input", (e) => {
+            layerOpacity = Math.max(0.2, Math.min(1, Number(e.target.value) / 100));
+            if (activeTab === "satellite" && satelliteLayer) satelliteLayer.setOpacity(layerOpacity);
+            if (activeTab === "radar" && frames[currentIndex]) {
+              const l = radarLayers[frames[currentIndex].time];
+              if (l) l.setOpacity(layerOpacity);
+            }
+          });
+          $("#satPreset")?.addEventListener("change", (e) => {
+            satPreset = e.target.value || "terra";
+            satDateOffsetDays = 1;
+            initSatelliteLayer();
+            if (activeTab === "satellite") switchLayerTab("satellite");
+          });
         }
 
         function updateLocation(lat, lon, name) {
@@ -1457,6 +1549,8 @@ const $ = (s) => document.querySelector(s),
           if (!map || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon))) return;
           map.flyTo([lat, lon], 7, { duration: 1.2 });
           if (marker) marker.setLatLng([lat, lon]);
+          fetchRegionalWindGrid(lat, lon);
+          syncFavMarkers();
           setTimeout(() => {
             if (map) map.invalidateSize();
             resizeWindCanvas();
@@ -2079,10 +2173,10 @@ const $ = (s) => document.querySelector(s),
         try {
           const [f, a, c] = await Promise.all([
             j(
-              `${API}latitude=${la}&longitude=${lo}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,visibility&hourly=temperature_2m,precipitation_probability,weather_code,is_day,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max&timezone=auto&forecast_days=10`,
+              `${API}latitude=${la}&longitude=${lo}&current=temperature_2m,relative_humidity_2m,dew_point_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,visibility&hourly=temperature_2m,precipitation_probability,weather_code,is_day,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max&timezone=auto&forecast_days=10`,
             ),
             j(
-              `${AQU}latitude=${la}&longitude=${lo}&current=pm2_5,pm10,nitrogen_dioxide,ozone,sulphur_dioxide,carbon_monoxide,us_aqi,european_aqi&hourly=pm2_5,pm10,nitrogen_dioxide,ozone,sulphur_dioxide,carbon_monoxide&past_days=7&forecast_days=2&timezone=auto`,
+              `${AQU}latitude=${la}&longitude=${lo}&current=pm2_5,pm10,nitrogen_dioxide,ozone,sulphur_dioxide,carbon_monoxide,us_aqi,european_aqi,dust,birch_pollen,grass_pollen&hourly=pm2_5,pm10,nitrogen_dioxide,ozone,sulphur_dioxide,carbon_monoxide&past_days=7&forecast_days=2&timezone=auto`,
             ).catch(() => null),
             CT ||
               j(
@@ -2129,7 +2223,10 @@ const $ = (s) => document.querySelector(s),
               VayunelPro.fetchMarineData(la, lo, LOCAL_PREVIEW),
               VayunelPro.fetchNearbyEvents(la, lo, LOCAL_PREVIEW),
               VayunelPro.fetchNwsAlerts(la, lo, LOCAL_PREVIEW),
-            ]).then(([kp, marine, events, nws]) => {
+              VayunelPro.fetchFloodRisk(la, lo, LOCAL_PREVIEW),
+              VayunelPro.fetchElevation(la, lo, LOCAL_PREVIEW),
+              VayunelPro.fetchEarthquakes(la, lo, LOCAL_PREVIEW),
+            ]).then(([kp, marine, events, nws, flood, elev, quakes]) => {
               if (loadToken !== activeLoadToken) return;
               const det = $("#det");
               if (det) {
@@ -2152,6 +2249,24 @@ const $ = (s) => document.querySelector(s),
                     10
                   );
                 }
+                if (flood && flood.ratio >= 1.5) {
+                  extraCards += mini(
+                    "🏞️",
+                    "River Discharge",
+                    `<div class="v">${flood.discharge}<small> m³/s</small></div><p class="mu">${flood.ratio}× seasonal mean</p>`,
+                    "",
+                    11
+                  );
+                }
+                if (elev != null) {
+                  extraCards += mini(
+                    "⛰️",
+                    "Elevation",
+                    `<div class="v">${elev}<small> m asl</small></div><p class="mu">Local terrain altitude</p>`,
+                    "",
+                    12
+                  );
+                }
                 if (extraCards) {
                   det.querySelectorAll(".global-intel-card").forEach((el) => el.remove());
                   const wrap = document.createElement("div");
@@ -2163,9 +2278,10 @@ const $ = (s) => document.querySelector(s),
                 }
               }
               const dock = $("#alertDock");
-              if (dock && ((events && events.length) || (nws && nws.length))) {
+              if (dock && ((events && events.length) || (nws && nws.length) || (quakes && quakes.length))) {
                 const extraHtml = [
                   ...(nws || []).map((a) => `<div class="hazard-card hazard-danger"><div class="hazard-head"><div class="hazard-badge-group"><span class="hazard-icon">🇺🇸</span><span class="hazard-pill">NOAA NWS ALERT</span><span class="hazard-source">${esc(a.severity)}</span></div></div><h3 class="hazard-title">${esc(a.event)}</h3><p class="hazard-desc">${esc(a.headline)}</p></div>`),
+                  ...(quakes || []).map((q) => `<div class="hazard-card hazard-caution"><div class="hazard-head"><div class="hazard-badge-group"><span class="hazard-icon">🌋</span><span class="hazard-pill">USGS SEISMIC</span><span class="hazard-source">M${Number(q.mag).toFixed(1)}</span></div></div><h3 class="hazard-title">Earthquake nearby: ${esc(q.place)}</h3></div>`),
                   ...(events || []).map((ev) => `<div class="hazard-card hazard-warning"><div class="hazard-head"><div class="hazard-badge-group"><span class="hazard-icon">🛰️</span><span class="hazard-pill">NASA EONET</span><span class="hazard-source">${ev.distanceKm} km away</span></div></div><h3 class="hazard-title">${esc(ev.category)}: ${esc(ev.title)}</h3></div>`),
                 ].join("");
                 if (extraHtml) {
@@ -2887,19 +3003,18 @@ const $ = (s) => document.querySelector(s),
                         : "✨ Conditions look comfortable right now.";
         const fav = S.fav.some((f) => f.n == S.loc.n && f.la == S.loc.la);
         renderHazardWarnings(c, d, H, hs, aq, pop, indiaAQI);
+        const heroSvg = window.VayunelPro ? VayunelPro.wiSvg(wx.k, night) : wx.i;
         $("#hero").innerHTML =
           `<div class="hero-layout">
             <div class="hero-content">
               <div class="row"><div><h1>${esc(S.loc.n)}</h1><p class="mu">${new Date(c.time).toLocaleString("en", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", hour12: true })}</p></div><div style="display:flex;align-items:center;gap:6px"><button type="button" id="shareBtn" class="ib" aria-label="Share forecast" title="Share weather link">📤</button><button id="fav" aria-label="Save place" title="Save place">${fav ? "★" : "☆"}</button></div></div>
-              <div class="big"><div class="ic">${wx.i}</div><div><div class="t"><span id="tv">0</span><sup>${U()}</sup></div><div class="cd">${wx.t}</div></div></div>
+              <div class="big"><div class="ic" aria-hidden="true">${heroSvg}</div><div><div class="t"><span id="tv">0</span><sup>${U()}</sup></div><div class="cd">${wx.t}</div></div></div>
               <div class="chips"><span>Feels like ${T(c.apparent_temperature)}°</span><span>High ${T(d.temperature_2m_max[0])}° · Low ${T(d.temperature_2m_min[0])}°</span><span>💧 ${c.relative_humidity_2m}%</span><span>💨 ${WSPD(c.wind_speed_10m)} ${WU()} ${dn(c.wind_direction_10m)}</span></div>
               <div id="dailyAdvice" class="daily-advice-row" aria-label="Today's weather recommendations"></div>
               <div class="tip">${tip}</div>
               <button type="button" class="hero-map-jump-btn" id="jumpToMap"><span>🛰️ Live Satellite Clouds & Atmospheric Map</span><kbd class="kbd-hint" title="Press R to jump to satellite map">R</kbd><span class="jump-arrow" aria-hidden="true">↓</span></button>
             </div>
-            <div class="hero-mascot-panel" id="heroMascotPanel">
-              ${renderMascot(c, d, H, hs, aq, pop, indiaAQI)}
-            </div>
+            ${S.minimal ? "" : `<div class="hero-mascot-panel" id="heroMascotPanel">${renderMascot(c, d, H, hs, aq, pop, indiaAQI)}</div>`}
           </div>`;
         cnt($("#tv"), T(c.temperature_2m));
         if (RadarEngine.isReady()) {
@@ -3046,7 +3161,12 @@ const $ = (s) => document.querySelector(s),
           uv = c.uv_index ?? d.uv_index_max[todayIdx] ?? d.uv_index_max[0],
           vis = c.visibility;
         const moonInfo = window.VayunelPro ? VayunelPro.getMoonPhase(c.time) : null;
-        const sunMoonExtra = moonInfo ? `<p class="mu" style="font-size:11px;margin-top:6px;text-align:center">${moonInfo.icon} ${moonInfo.name} · ${moonInfo.illumination}% lit</p>` : "";
+        const minsToTarget = !night ? Math.round((new Date(ss) - new Date(c.time)) / 6e4) : Math.round((new Date(sr) - new Date(c.time)) / 6e4);
+        const sunCountdown = Number.isFinite(minsToTarget) && minsToTarget > 0
+          ? ` · ${night ? "Sunrise" : "Sunset"} in ${Math.floor(minsToTarget / 60)}h ${minsToTarget % 60}m`
+          : "";
+        const sunMoonExtra = moonInfo ? `<p class="mu" style="font-size:11px;margin-top:6px;text-align:center">${moonInfo.icon} ${moonInfo.name} · ${moonInfo.illumination}% lit${sunCountdown}</p>` : "";
+        const dewText = c.dew_point_2m != null ? ` · Dew ${T(c.dew_point_2m)}°` : "";
         $("#det").innerHTML =
           mini(
             "💨",
@@ -3057,8 +3177,8 @@ const $ = (s) => document.querySelector(s),
           ) +
           mini(
             "💧",
-            "Humidity",
-            `<div class="wd">${ring(c.relative_humidity_2m, c.relative_humidity_2m + "%")}<p class="mu">${c.relative_humidity_2m < 30 ? "Dry" : c.relative_humidity_2m < 60 ? "Comfortable" : c.relative_humidity_2m < 80 ? "Humid" : "Very humid"}</p></div>`,
+            i18n("humidity", "Humidity"),
+            `<div class="wd">${ring(c.relative_humidity_2m, c.relative_humidity_2m + "%")}<p class="mu">${c.relative_humidity_2m < 30 ? "Dry" : c.relative_humidity_2m < 60 ? "Comfortable" : c.relative_humidity_2m < 80 ? "Humid" : "Very humid"}${dewText}</p></div>`,
             "",
             2,
           ) +
@@ -3536,6 +3656,8 @@ const $ = (s) => document.querySelector(s),
           { label: `Switch Temperature Unit (${S.u === "c" ? "to °F" : "to °C"})`, run: () => $("#un")?.click() },
           { label: `Cycle Wind Unit (Current: ${WU()})`, run: () => { S.windUnit = { kmh: "mph", mph: "ms", ms: "kmh" }[S.windUnit]; ls.s("windUnit", S.windUnit); if (D) render(); } },
           { label: `Switch Language (Current: ${S.lang.toUpperCase()})`, run: () => { S.lang = { en: "hi", hi: "es", es: "fr", fr: "ja", ja: "en" }[S.lang]; ls.s("lang", S.lang); if (D) render(); } },
+          { label: `Toggle Minimal Mode (${S.minimal ? "Show Mascot" : "Hide Mascot"})`, run: () => { S.minimal = !S.minimal; ls.s("minimal", S.minimal ? "1" : "0"); if (D) render(); } },
+          { label: "Copy Cross-Device Settings Sync Link", run: () => $("#copySyncLinkBtn")?.click() },
           { label: `Cycle Theme (Current: ${S.th})`, run: () => $("#th")?.click() },
           { label: "Jump to Satellite & Doppler Radar", run: () => $("#jumpToMap")?.click() },
           { label: "Export Forecast Data (CSV)", run: () => window.VayunelPro && VayunelPro.exportForecast("csv", S.loc.n, D, A) },
@@ -3566,6 +3688,44 @@ const $ = (s) => document.querySelector(s),
         cmdBtn.title = isApple ? "Command Palette (⌘K)" : "Command Palette (Ctrl+K)";
         cmdBtn.addEventListener("click", openCmdModal);
       }
+      $("#refreshBtn")?.addEventListener("click", () => { CT = null; load(); });
+      const gpsToggle = $("#gpsCoarseToggle");
+      if (gpsToggle) {
+        gpsToggle.checked = S.gpsCoarse;
+        gpsToggle.addEventListener("change", (e) => {
+          S.gpsCoarse = e.target.checked;
+          ls.s("gpsCoarse", S.gpsCoarse ? "1" : "0");
+        });
+      }
+      $("#copySyncLinkBtn")?.addEventListener("click", () => {
+        if (!window.VayunelPro) return;
+        const hash = VayunelPro.encodeSyncHash({ u: S.u, th: S.th, aqiScale: S.aqiScale, windUnit: S.windUnit, lang: S.lang, fav: S.fav.slice(0, 8) });
+        const url = location.origin + location.pathname + hash;
+        navigator.clipboard?.writeText(url).then(() => toast("🔗 Cross-device sync link copied!", 0)).catch(() => {});
+      });
+      // Modal Tab Focus-Trap
+      document.addEventListener("keydown", (e) => {
+        if (e.key !== "Tab") return;
+        const openModal = document.querySelector(".history-modal.open");
+        if (!openModal) return;
+        const focusables = Array.from(openModal.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')).filter((el) => !el.disabled && el.offsetParent !== null);
+        if (!focusables.length) return;
+        const first = focusables[0], last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      });
+      // Swipe Left/Right on Hero to cycle saved favorite cities
+      let touchStartX = 0;
+      $("#hero")?.addEventListener("touchstart", (e) => { touchStartX = e.changedTouches?.[0]?.clientX || 0; }, { passive: true });
+      $("#hero")?.addEventListener("touchend", (e) => {
+        if (!S.fav || S.fav.length < 2) return;
+        const dx = (e.changedTouches?.[0]?.clientX || 0) - touchStartX;
+        if (Math.abs(dx) < 60) return;
+        const idx = S.fav.findIndex((f) => f.n === S.loc.n && f.la === S.loc.la);
+        const nextIdx = dx < 0 ? (idx + 1) % S.fav.length : (idx - 1 + S.fav.length) % S.fav.length;
+        const target = S.fav[nextIdx];
+        if (target) { navigator.vibrate?.(8); go(target.n, target.la, target.lo); }
+      }, { passive: true });
       $("#cmdInput")?.addEventListener("input", (e) => renderCmdList(e.target.value));
       $("#cmdClose")?.addEventListener("click", closeCmdModal);
       $("#cmdModal")?.addEventListener("click", (e) => {
@@ -3838,6 +3998,19 @@ const $ = (s) => document.querySelector(s),
 
       async function boot() {
         try {
+          if (location.hash.startsWith("#sync=") && window.VayunelPro) {
+            const synced = VayunelPro.decodeSyncHash(location.hash);
+            if (synced) {
+              if (synced.u) { S.u = synced.u; ls.s("u", S.u); }
+              if (synced.th) { S.th = synced.th; ls.s("th", S.th); theme(); }
+              if (synced.aqiScale) { S.aqiScale = synced.aqiScale; ls.s("aqiScale", S.aqiScale); }
+              if (synced.windUnit) { S.windUnit = synced.windUnit; ls.s("windUnit", S.windUnit); }
+              if (synced.lang) { S.lang = synced.lang; ls.s("lang", S.lang); }
+              if (Array.isArray(synced.fav)) { S.fav = synced.fav; ls.s("fav", JSON.stringify(S.fav)); }
+              history.replaceState(null, "", location.pathname + location.search);
+              toast("🔗 Synced preferences restored!", 0);
+            }
+          }
           const qp = new URLSearchParams(location.search);
           const qLat = parseFloat(qp.get("lat"));
           const qLon = parseFloat(qp.get("lon"));
@@ -3859,8 +4032,9 @@ const $ = (s) => document.querySelector(s),
                   maximumAge: 300000,
                 });
               });
-              const la = +pos.coords.latitude.toFixed(3);
-              const lo = +pos.coords.longitude.toFixed(3);
+              const prec = S.gpsCoarse ? 1 : 3;
+              const la = +pos.coords.latitude.toFixed(prec);
+              const lo = +pos.coords.longitude.toFixed(prec);
               const resolvedName = window.VayunelPro
                 ? await VayunelPro.reverseGeocodeCity(la, lo, LOCAL_PREVIEW)
                 : null;

@@ -338,7 +338,92 @@
     return true;
   }
 
-  // 10. Global Unhandled Error Boundary
+  // 10. Additional Free Global APIs (Flood, Elevation, Earthquakes, Climate Norm)
+  async function fetchFloodRisk(lat, lon, isLocalPreview) {
+    const base = isLocalPreview ? "https://flood-api.open-meteo.com/v1/flood?" : "/api/flood?";
+    const url = `${base}latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&daily=river_discharge,river_discharge_mean&forecast_days=3`;
+    try {
+      const signal = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(4500) : undefined;
+      const res = await fetch(url, { signal });
+      if (!res.ok) return null;
+      const data = await res.json();
+      const q = data?.daily?.river_discharge?.[0];
+      const mean = data?.daily?.river_discharge_mean?.[0];
+      if (!Number.isFinite(q) || !Number.isFinite(mean) || mean <= 0) return null;
+      return { discharge: Math.round(q * 10) / 10, ratio: Math.round((q / mean) * 10) / 10 };
+    } catch { return null; }
+  }
+
+  async function fetchElevation(lat, lon, isLocalPreview) {
+    const base = isLocalPreview ? "https://api.open-meteo.com/v1/elevation?" : "/api/elevation?";
+    const url = `${base}latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}`;
+    try {
+      const signal = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined;
+      const res = await fetch(url, { signal });
+      if (!res.ok) return null;
+      const data = await res.json();
+      const el = data?.elevation?.[0];
+      return Number.isFinite(el) ? Math.round(el) : null;
+    } catch { return null; }
+  }
+
+  async function fetchEarthquakes(lat, lon, isLocalPreview) {
+    const url = isLocalPreview
+      ? `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}&maxradiuskm=500&minmagnitude=4.0&limit=3`
+      : `/api/earthquakes?lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`;
+    try {
+      const signal = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(4500) : undefined;
+      const res = await fetch(url, { signal });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return (data?.features || []).slice(0, 3).map((f) => ({
+        mag: f.properties?.mag,
+        place: f.properties?.place || "Nearby region",
+      })).filter((x) => Number.isFinite(x.mag));
+    } catch { return []; }
+  }
+
+  // 11. Cross-Device Zero-Server Settings Sync Hash
+  function encodeSyncHash(prefs) {
+    try {
+      const bytes = new TextEncoder().encode(JSON.stringify(prefs));
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return `#sync=${btoa(bin)}`;
+    } catch { return ""; }
+  }
+
+  function decodeSyncHash(hashStr) {
+    if (!hashStr || !hashStr.startsWith("#sync=")) return null;
+    try {
+      const bin = atob(hashStr.slice(6));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const obj = JSON.parse(new TextDecoder().decode(bytes));
+      return obj && typeof obj === "object" ? obj : null;
+    } catch { return null; }
+  }
+
+  // 12. Crisp Vector Weather SVG Helper
+  function wiSvg(kind, isNight) {
+    if (kind === "clear") {
+      return isNight
+        ? '<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><path d="M40 14a18 18 0 1 0 14 28 15 15 0 1 1-14-28z" fill="#e0e7ff"/></svg>'
+        : '<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><circle cx="32" cy="32" r="14" fill="#fbbf24"/><g stroke="#f59e0b" stroke-width="3" stroke-linecap="round"><line x1="32" y1="6" x2="32" y2="12"/><line x1="32" y1="52" x2="32" y2="58"/><line x1="6" y1="32" x2="12" y2="32"/><line x1="52" y1="32" x2="58" y2="32"/><line x1="14" y1="14" x2="18" y2="18"/><line x1="46" y1="46" x2="50" y2="50"/><line x1="50" y1="14" x2="46" y2="18"/><line x1="18" y1="46" x2="14" y2="50"/></g></svg>';
+    }
+    if (kind === "storm") {
+      return '<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><path d="M18 42h28a10 10 0 0 0 2-19.8A13 13 0 0 0 23 19a10 10 0 0 0-5 23z" fill="#94a3b8"/><path d="M33 38l-6 11h6l-3 10 10-13h-6l3-8z" fill="#facc15"/></svg>';
+    }
+    if (kind === "rain") {
+      return '<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><path d="M18 38h28a10 10 0 0 0 2-19.8A13 13 0 0 0 23 15a10 10 0 0 0-5 23z" fill="#cbd5e1"/><g stroke="#38bdf8" stroke-width="3" stroke-linecap="round"><line x1="22" y1="44" x2="19" y2="54"/><line x1="33" y1="44" x2="30" y2="54"/><line x1="44" y1="44" x2="41" y2="54"/></g></svg>';
+    }
+    if (kind === "snow") {
+      return '<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><path d="M18 38h28a10 10 0 0 0 2-19.8A13 13 0 0 0 23 15a10 10 0 0 0-5 23z" fill="#e2e8f0"/><circle cx="22" cy="48" r="2.5" fill="#fff"/><circle cx="33" cy="52" r="2.5" fill="#fff"/><circle cx="43" cy="47" r="2.5" fill="#fff"/></svg>';
+    }
+    return '<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><path d="M18 44h28a10 10 0 0 0 2-19.8A13 13 0 0 0 23 21a10 10 0 0 0-5 23z" fill="#e2e8f0"/></svg>';
+  }
+
+  // 13. Global Unhandled Error Boundary
   if (typeof window !== "undefined") {
     window.addEventListener("unhandledrejection", (e) => {
       console.warn("Vayunel recovered from async rejection:", e.reason);
@@ -359,6 +444,12 @@
     fetchMarineData,
     fetchNearbyEvents,
     fetchNwsAlerts,
+    fetchFloodRisk,
+    fetchElevation,
+    fetchEarthquakes,
+    encodeSyncHash,
+    decodeSyncHash,
+    wiSvg,
     saveWidgetLocationIdb,
     exportForecast,
   };

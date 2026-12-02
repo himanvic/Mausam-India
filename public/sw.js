@@ -80,7 +80,9 @@ async function pruneTileCache() {
 self.addEventListener("install", (e) => {
   self.skipWaiting();
   e.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS_TO_CACHE))
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(ASSETS_TO_CACHE.map((url) => cache.add(url)))
+    )
   );
 });
 
@@ -161,7 +163,7 @@ self.addEventListener("fetch", (e) => {
 
               // Periodic background prune (1 in 10 requests)
               if (Math.random() < 0.1) {
-                pruneTileCache();
+                e.waitUntil(pruneTileCache());
               }
             }
             return networkRes;
