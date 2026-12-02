@@ -2956,12 +2956,11 @@ const $ = (s) => document.querySelector(s),
               '<span class="ft-pill"><span class="ft-dot"></span>Live Atmospheric Telemetry</span>' +
               '<div class="footer-attribution">Updated ' +
               hr(c.time, 1) +
-              ' IST · Weather: <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>) · Air Quality: <a href="https://openaq.org" target="_blank" rel="noopener noreferrer">OpenAQ and original data providers</a> · Satellite: <a href="https://earthdata.nasa.gov/gibs" target="_blank" rel="noopener noreferrer">NASA EOSDIS GIBS / Terra MODIS</a> · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener noreferrer">Weather data by RainViewer</a> · Maps: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> </div>' +
+              ' IST · <a href="./credits.html">Credits &amp; Data Sources ↗</a></div>' +
             '</div>' +
             '<div class="footer-rights">© ' +
             yrDisplay +
-            ' Mausam India · Non-commercial student project · Open source under MIT License · <button type="button" class="ft-link-btn" id="openPrivacyBtn">Privacy & Data Governance</button> · <button type="button" class="ft-link-btn" id="openEmbedBtn">📦 Embed Live Widget</button></div>' +
-            '<div class="footer-disclaimer-box"><strong>Independent Project Notice:</strong> Mausam India is an independent open-source weather platform and is not affiliated with, authorized, or endorsed by the India Meteorological Department (IMD) or the Government of India. Official government advisories: <a href="https://mausam.imd.gov.in" target="_blank" rel="noopener noreferrer">mausam.imd.gov.in</a></div>' +
+            ' Mausam India · MIT License · <button type="button" class="ft-link-btn" id="openPrivacyBtn">Privacy &amp; Governance</button> · <button type="button" class="ft-link-btn" id="openEmbedBtn">📦 Embed Widget</button></div>' +
             '<a class="github-source-link" href="' +
             GITHUB_REPO_URL +
             '" target="_blank" rel="noopener noreferrer" aria-label="View Mausam India source code on GitHub">' +

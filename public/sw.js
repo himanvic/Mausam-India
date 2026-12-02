@@ -10,6 +10,7 @@ const ASSETS_TO_CACHE = [
   "./app.css",
   "./app.js",
   "./404.html",
+  "./credits.html",
   "./manifest.json",
   "./assets/mausam-logo.svg",
   "./vendor/leaflet/leaflet.css",
