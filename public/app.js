@@ -3301,6 +3301,7 @@ const $ = (s) => document.querySelector(s),
           closePrivacy();
           closeNotifModal();
           closeEmbedModal();
+          closeCmdModal();
         }
       });
 
