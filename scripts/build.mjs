@@ -33,7 +33,6 @@ async function main() {
         bundle: false,
         minify: true,
         write: false,
-        loader: file.endsWith(".css") ? "css" : "js",
       });
       outBuf = Buffer.from(res.outputFiles[0].contents);
     } else {
