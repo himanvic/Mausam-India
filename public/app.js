@@ -118,12 +118,12 @@ const $ = (s) => document.querySelector(s),
         99: ["Thunderstorm with hail", "⛈️", "storm"],
       };
       const SKY = {
-        clear: ["#bae6fd", "#fef3c7", "#0b1d3f", "#3b2a6b"],
-        cloud: ["#cbd5e1", "#e2e8f0", "#111827", "#334155"],
-        rain: ["#94a3b8", "#bfdbfe", "#0b1220", "#1e3a5f"],
-        snow: ["#e0f2fe", "#f8fafc", "#1e293b", "#475569"],
-        storm: ["#64748b", "#a5b4fc", "#05070f", "#2b1b4a"],
-        fog: ["#d1d5db", "#f3f4f6", "#1f2937", "#4b5563"],
+        clear: ["#F9F9FC", "#F3F3F6", "#111416", "#0C0E11"],
+        cloud: ["#F3F3F6", "#EDEEF1", "#111416", "#1A1C1E"],
+        rain: ["#EDEEF1", "#E8E8EB", "#0C0E11", "#1A1C1E"],
+        snow: ["#F9F9FC", "#EDEEF1", "#111416", "#1E2022"],
+        storm: ["#E8E8EB", "#D9DADD", "#0C0E11", "#111416"],
+        fog: ["#F3F3F6", "#E8E8EB", "#111416", "#1A1C1E"],
       };
       const wi = (c, isDay = 1) => {
         const w = W[c] || W[3];
@@ -3710,9 +3710,6 @@ const $ = (s) => document.querySelector(s),
       if (cmdBtn) {
         const isApple = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "");
         cmdBtn.textContent = isApple ? "⌘K" : "Ctrl+K";
-        cmdBtn.style.width = "auto";
-        cmdBtn.style.padding = "0 10px";
-        cmdBtn.style.fontSize = "12px";
         cmdBtn.title = isApple ? "Command Palette (⌘K)" : "Command Palette (Ctrl+K)";
         cmdBtn.addEventListener("click", openCmdModal);
       }

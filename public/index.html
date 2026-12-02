@@ -39,14 +39,14 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,600&family=Figtree:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&family=Reddit+Mono:wght@500&display=swap"
       rel="stylesheet"
       media="print"
       onload="this.media='all'"
     />
     <noscript>
       <link
-        href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,600&family=Figtree:wght@400;500;600&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&family=Reddit+Mono:wght@500&display=swap"
         rel="stylesheet"
       />
     </noscript>
@@ -113,17 +113,32 @@
         </div>
         <div class="logo-text">
           <span class="logo-name">Vayunel</span>
-          <span class="logo-badge">Live</span>
+          <span class="logo-badge"><span class="live-dot-sm"></span>Live</span>
         </div>
       </a>
+      <nav class="desktop-nav" aria-label="Primary navigation">
+        <a href="#hero" class="dn-link active">Now</a>
+        <a href="#radarCard" class="dn-link">Radar</a>
+        <a href="#aqi" class="dn-link">AQI</a>
+        <a href="#cities" class="dn-link">Cities</a>
+      </nav>
       <div class="sw">
         <input
           id="q"
           type="search"
-          placeholder="Search any city worldwide or PIN code (Press S)"
+          placeholder="Search any city worldwide or PIN code..."
           autocomplete="off"
           aria-label="Search any city worldwide or postal code"
         />
+        <button
+          class="cmd-kbd-btn"
+          id="cmdOpenBtn"
+          type="button"
+          title="Command Palette (Ctrl+K / Cmd+K)"
+          aria-label="Open Command Palette"
+        >
+          Ctrl+K
+        </button>
         <div id="sug"></div>
       </div>
       <button
@@ -133,14 +148,6 @@
         aria-label="Refresh Live Weather"
       >
         ↻
-      </button>
-      <button
-        class="ib"
-        id="cmdOpenBtn"
-        title="Command Palette (Ctrl+K / Cmd+K)"
-        aria-label="Open Command Palette"
-      >
-        ⌘K
       </button>
       <button
         class="ib"

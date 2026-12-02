@@ -9,23 +9,28 @@
         initial-value: #fef3c7;
       }
       :root {
-        --tx: #0f172a;
-        --mu: #334155;
-        --card: rgba(255, 255, 255, 0.74);
-        --bd: rgba(255, 255, 255, 0.8);
-        --sh: 0 14px 44px rgba(30, 41, 59, 0.14);
-        --ac: #ea580c;
-        --f: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
-        --d: "Fraunces", Georgia, serif;
+        --tx: #1A1C1E;
+        --mu: #574145;
+        --card: #FFFFFF;
+        --card-alt: #F3F3F6;
+        --bd: #DDBFC3;
+        --sh: 0 1px 2px rgba(26, 28, 30, 0.04);
+        --ac: #982147;
+        --ac2: #006A63;
+        --f: "Commissioner", system-ui, -apple-system, "Segoe UI", sans-serif;
+        --d: "Plus Jakarta Sans", system-ui, sans-serif;
+        --m: "Reddit Mono", ui-monospace, monospace;
         color-scheme: light;
       }
       [data-theme="dark"] {
-        --tx: #f1f5f9;
-        --mu: #9fb0c6;
-        --card: rgba(15, 23, 42, 0.55);
-        --bd: rgba(255, 255, 255, 0.09);
-        --sh: 0 14px 44px rgba(0, 0, 0, 0.45);
-        --ac: #fb923c;
+        --tx: #E2E2E5;
+        --mu: #A58A8E;
+        --card: #1A1C1E;
+        --card-alt: #1E2022;
+        --bd: #574145;
+        --sh: 0 1px 3px rgba(0, 0, 0, 0.25);
+        --ac: #FFB1C0;
+        --ac2: #80D5CB;
         color-scheme: dark;
       }
       * {
@@ -3234,4 +3239,165 @@
         height: 7px;
         border-radius: 999px;
         background: linear-gradient(90deg, #38bdf8, #22c55e, #eab308, #ef4444, #a855f7);
+      }
+
+      /* ========== High-Altitude Ceramic + Precision Grid System ========== */
+      body {
+        background: var(--bg1) !important;
+      }
+      header {
+        background: color-mix(in srgb, var(--bg1) 94%, transparent) !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        border-bottom: 1px solid var(--bd);
+      }
+      .desktop-nav {
+        display: none;
+        align-items: center;
+        gap: 4px;
+        margin-left: 10px;
+      }
+      .dn-link {
+        padding: 6px 12px;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--mu);
+        text-decoration: none;
+        border: 1px solid transparent;
+        transition: background 0.1s ease-out, color 0.1s ease-out, border-color 0.1s ease-out;
+      }
+      .dn-link:hover, .dn-link.active {
+        background: var(--card);
+        color: var(--ac);
+        border-color: var(--bd);
+      }
+      @media (min-width: 901px) {
+        .desktop-nav {
+          display: flex;
+        }
+      }
+      .live-dot-sm {
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--ac2);
+        margin-right: 4px;
+      }
+      .logo-badge {
+        background: color-mix(in srgb, var(--ac2) 16%, transparent) !important;
+        color: var(--ac2) !important;
+        border-color: color-mix(in srgb, var(--ac2) 35%, transparent) !important;
+        font-family: var(--m);
+      }
+      .sw {
+        display: flex;
+        align-items: center;
+      }
+      .sw input {
+        border-radius: 6px !important;
+        padding-right: 68px !important;
+        background: var(--card) !important;
+      }
+      .cmd-kbd-btn {
+        position: absolute;
+        right: 8px;
+        top: 50%;
+        transform: translateY(-50%);
+        padding: 3px 7px;
+        border-radius: 4px;
+        border: 1px solid var(--bd);
+        background: var(--card-alt);
+        color: var(--mu);
+        font-family: var(--m);
+        font-size: 11px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      .cmd-kbd-btn:hover {
+        border-color: var(--ac);
+        color: var(--ac);
+      }
+      .ib {
+        border-radius: 6px !important;
+        background: var(--card) !important;
+      }
+      .ib:hover {
+        transform: none !important;
+        background: var(--card-alt) !important;
+      }
+      .card {
+        border-radius: 12px !important;
+        background: var(--card) !important;
+        border: 1px solid var(--bd) !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        box-shadow: var(--sh) !important;
+      }
+      .card:hover {
+        transform: none !important;
+        box-shadow: var(--sh) !important;
+        border-color: color-mix(in srgb, var(--ac) 45%, var(--bd)) !important;
+      }
+      .mini {
+        border-radius: 10px !important;
+        background: var(--card-alt) !important;
+      }
+      .radar-container {
+        border-radius: 10px !important;
+      }
+      .radar-tab.active, .aqi-scale-btn.active {
+        background: var(--ac) !important;
+        color: #FFFFFF !important;
+      }
+      [data-theme="dark"] .radar-tab.active,
+      [data-theme="dark"] .aqi-scale-btn.active {
+        color: #111416 !important;
+      }
+      .ft-card {
+        border-radius: 12px !important;
+        background: var(--card) !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        box-shadow: var(--sh) !important;
+      }
+      /* Asymmetric 5/7 Desktop Hero Layout (Conditions Left, Live Map Right) */
+      @media (min-width: 901px) {
+        main {
+          max-width: 1280px !important;
+          gap: 18px !important;
+        }
+        .hero {
+          grid-column: 1 / 6 !important;
+          grid-row: 1 !important;
+        }
+        #radarCard {
+          grid-column: 6 / 13 !important;
+          grid-row: 1 !important;
+        }
+        #radarMap {
+          height: 360px !important;
+        }
+        #hourly {
+          grid-column: 1 / 8 !important;
+          grid-row: 2 !important;
+        }
+        .aq {
+          grid-column: 8 / 13 !important;
+          grid-row: 2 / span 2 !important;
+        }
+        .wk {
+          grid-column: 1 / 8 !important;
+          grid-row: 3 !important;
+        }
+        .dt {
+          grid-column: 1 / 13 !important;
+          grid-row: 4 !important;
+          grid-template-columns: repeat(4, 1fr) !important;
+        }
+        #cities {
+          grid-column: 1 / 13 !important;
+          grid-row: 5 !important;
+        }
       }
