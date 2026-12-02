@@ -1,5 +1,5 @@
 // Vayunel — Progressive Web App Service Worker
-const CACHE_NAME = "vayunel-v2";
+const CACHE_NAME = "vayunel-v3";
 const TILE_CACHE = "vayunel-tiles-v1";
 const MAX_TILE_AGE_MS = 24 * 60 * 60 * 1000; // 24-hour maximum retention for map & radar tiles
 const MAX_TILES_LIMIT = 60; // Max tiles capped to guarantee < 10MB storage footprint
@@ -81,7 +81,13 @@ self.addEventListener("install", (e) => {
   self.skipWaiting();
   e.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
-      Promise.allSettled(ASSETS_TO_CACHE.map((url) => cache.add(url)))
+      Promise.allSettled(
+        ASSETS_TO_CACHE.map((url) =>
+          fetch(new Request(url, { cache: "reload" })).then((res) => {
+            if (res && res.ok) return cache.put(url, res);
+          })
+        )
+      )
     )
   );
 });
